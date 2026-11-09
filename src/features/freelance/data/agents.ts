@@ -449,7 +449,3 @@ export const AGENTS: Agent[] = [
     },
   },
 ];
-
-export function getAgent(id: string): Agent | undefined {
-  return AGENTS.find((a) => a.id === id);
-}

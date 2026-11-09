@@ -8,10 +8,8 @@ import { useCallback, useState } from "react";
 import { simulateUsdJpyDca } from "@/lib/usdJpy";
 import type { RatePoint, UsdJpySimulationSummary } from "@/lib/usdJpy";
 
-// Workerの公開URL（秘密情報ではないためVITE_環境変数で管理してよい）
-const WORKER_BASE_URL =
-  (import.meta.env.VITE_FRANKFURTER_WORKER_URL as string | undefined) ||
-  "https://frankfurter-api.example.workers.dev";
+const WORKER_BASE_URL: string | undefined =
+  import.meta.env.VITE_FRANKFURTER_WORKER_URL;
 
 interface WorkerResponse {
   generatedAt: string;
@@ -44,6 +42,10 @@ export function useUsdJpySimulator() {
     }
     if (!Number.isFinite(monthlyAmountYen) || monthlyAmountYen < 1000 || monthlyAmountYen > 1_000_000) {
       setError("毎月の積立額は1,000円〜1,000,000円の範囲で指定してください。");
+      return;
+    }
+    if (!WORKER_BASE_URL) {
+      setError("為替データAPIの接続先が設定されていません。");
       return;
     }
 
