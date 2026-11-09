@@ -5,6 +5,7 @@ import { AGENTS } from "../data/agents";
 import { diagnose, WEIGHTS, type DiagnosisInput, type DiagnosisOutput, type DiagnosisResult, type WorkStyle } from "../lib/diagnose";
 import { LANG_LABELS, REGION_LABELS } from "../lib/format";
 import { breadcrumbJsonLd, useDocumentHead } from "../lib/useDocumentHead";
+import seoMetadata from "../seoMetadata.json";
 import { track } from "../lib/track";
 import { SERVICE_NAME, SITE_ORIGIN } from "../config";
 import type { LangKey, RegionKey } from "../types";
@@ -37,9 +38,7 @@ const selectCls =
 
 export default function DiagnosisPage() {
   useDocumentHead({
-    title: `条件別診断｜ITフリーランスエージェントとの適合度｜${SERVICE_NAME}`,
-    description:
-      "使用言語・希望の働き方・勤務地などを入力すると、ITフリーランスエージェントごとに、確認できた条件の一致率を理由つきで表示。確認できていない項目は「未確認」とし、計算に含めません。",
+    ...seoMetadata.diagnosis,
     jsonLd: breadcrumbJsonLd([
       { name: SERVICE_NAME, url: `${SITE_ORIGIN}/freelance/` },
       { name: "条件別診断", url: `${SITE_ORIGIN}/freelance/diagnosis/` },

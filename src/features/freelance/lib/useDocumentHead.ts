@@ -46,9 +46,9 @@ export function useDocumentHead({ title, description, jsonLd, noindex }: HeadOpt
     }
 
     return () => {
-      document.title = prevTitle;
+      document.title = document.documentElement.dataset.defaultTitle ?? prevTitle;
       if (descCreated) desc && desc.remove();
-      else if (desc) desc.content = prevDesc;
+      else if (desc) desc.content = document.documentElement.dataset.defaultDescription ?? prevDesc;
       if (robots) robots.remove();
       if (script) script.remove();
     };

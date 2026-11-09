@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { AGENTS } from "../data/agents";
 import { COMPARE_ROWS, TONE_CLASS } from "../lib/format";
 import { breadcrumbJsonLd, useDocumentHead } from "../lib/useDocumentHead";
+import seoMetadata from "../seoMetadata.json";
 import { DATA_CHECKED_AT, SERVICE_NAME, SITE_ORIGIN } from "../config";
 import AgentLink from "../components/AgentLink";
 import AgentDetails from "../components/AgentDetails";
@@ -12,8 +13,7 @@ import { track } from "../lib/track";
 
 export default function AgentsPage() {
   useDocumentHead({
-    title: `ITフリーランスエージェント比較（${AGENTS.length}社）｜${SERVICE_NAME}`,
-    description: `ITプロパートナーズ・ギークスジョブ・PE-BANK・Midworks・レバテックフリーランスを、対応言語・案件の種類・フルリモートとリモート相談可・週3日以下の案件・支払いサイト・福利厚生・対応地域で比較。出典と時点つき、未確認の項目は「未確認」と表示。`,
+    ...seoMetadata.agents,
     jsonLd: breadcrumbJsonLd([
       { name: SERVICE_NAME, url: `${SITE_ORIGIN}/freelance/` },
       { name: "エージェント比較", url: `${SITE_ORIGIN}/freelance/agents/` },

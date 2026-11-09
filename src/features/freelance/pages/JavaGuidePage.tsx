@@ -11,6 +11,7 @@ import { AGENTS } from "../data/agents";
 import { GUIDE_PATH, JAVA_ARTICLE } from "../data/articles";
 import { DATA_CHECKED_AT, SERVICE_NAME, SITE_ORIGIN } from "../config";
 import { breadcrumbJsonLd, useDocumentHead } from "../lib/useDocumentHead";
+import seoMetadata from "../seoMetadata.json";
 
 const URL_FULL = `${SITE_ORIGIN}${JAVA_ARTICLE.path}`;
 
@@ -137,8 +138,7 @@ const td = "p-3 align-top text-sm border-t border-slate-200 dark:border-slate-80
 
 export default function JavaGuidePage() {
   useDocumentHead({
-    title: `${JAVA_ARTICLE.title}｜${SERVICE_NAME}`,
-    description: JAVA_ARTICLE.summary,
+    ...seoMetadata.javaGuide,
     jsonLd: {
       "@context": "https://schema.org",
       "@graph": [

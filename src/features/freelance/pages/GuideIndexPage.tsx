@@ -3,12 +3,11 @@ import { Link } from "react-router-dom";
 import { ARTICLES, GUIDE_PATH } from "../data/articles";
 import { SERVICE_NAME, SITE_ORIGIN } from "../config";
 import { breadcrumbJsonLd, useDocumentHead } from "../lib/useDocumentHead";
+import seoMetadata from "../seoMetadata.json";
 
 export default function GuideIndexPage() {
   useDocumentHead({
-    title: `ガイド｜ITフリーランスのエージェント選びを技術別・テーマ別に解説｜${SERVICE_NAME}`,
-    description:
-      "ITフリーランスがエージェントを比較するときの見方を、技術別・テーマ別に解説するガイドの一覧です。リモートの区別、実務経験と案件条件、登録前の確認事項などを、比較表・診断とあわせて確認できます。",
+    ...seoMetadata.guide,
     jsonLd: breadcrumbJsonLd([
       { name: SERVICE_NAME, url: `${SITE_ORIGIN}/freelance/` },
       { name: "ガイド", url: `${SITE_ORIGIN}${GUIDE_PATH}` },

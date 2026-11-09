@@ -1,6 +1,7 @@
 // /freelance/ トップページ
 import { Link } from "react-router-dom";
 import { useDocumentHead } from "../lib/useDocumentHead";
+import seoMetadata from "../seoMetadata.json";
 import { SERVICE_NAME } from "../config";
 import { AGENTS } from "../data/agents";
 import { GUIDE_PATH } from "../data/articles";
@@ -12,9 +13,7 @@ const CTA_SECONDARY =
 
 export default function FreelanceHome() {
   useDocumentHead({
-    title: `${SERVICE_NAME}｜ITフリーランスのエージェントを条件で比較・診断`,
-    description:
-      "使用言語・実務経験・勤務形態・勤務地から、自分に合うITフリーランスエージェントを比較・診断。フルリモートとリモート相談可の違い、支払いサイト、福利厚生を出典つきで掲載。無料で使えます。",
+    ...seoMetadata.home,
   });
 
   return (
