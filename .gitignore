@@ -5,6 +5,11 @@ node_modules/
 dist/
 dist-ssr/
 
+# Generated architecture diagrams
+r-tool-lab-architecture.html
+r-tool-lab-architecture.png
+r-tool-lab-architecture-dark.png
+
 # 環境変数ファイル
 .env
 .env.local
@@ -13,6 +18,10 @@ dist-ssr/
 # VSCodeの個人設定（launch.jsonは除外しない）
 .vscode/settings.json
 .vscode/extensions.json
+
+# Agent skills and local configuration
+.agents/
+skills-lock.json
 
 # OS関連
 .DS_Store

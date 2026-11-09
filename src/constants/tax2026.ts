@@ -8,12 +8,6 @@
 // 制度改正時は上記ファイルを更新してください。
 // ============================================
 
-/** 小規模企業共済 掛金上限（万円/月） */
-export const SHOKIBO_MAX_MONTHLY = 7;
-
-/** iDeCo 個人事業主 拠出限度額（万円/月） */
-export const IDECO_JIGYOU_MAX = 6.8;
-
 /** 青色申告特別控除額テーブル（万円） */
 export const BLUE_RETURN_OPTIONS = {
   "65": 65,

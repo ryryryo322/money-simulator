@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "npm run build && wrangler dev",
-    "lint": "eslint src --ext ts,tsx",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {

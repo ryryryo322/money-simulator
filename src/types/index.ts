@@ -15,13 +15,3 @@ export interface SimulatorInfo {
 
 /** 広告スロットの種類 */
 export type AdSlotType = "result" | "faq" | "footer";
-
-/** アフィリエイトリンク情報 */
-export interface AffiliateLink {
-  href: string;
-  label: string;
-  description: string;
-  subtext: string;
-  icon: string;
-  color: string; // Tailwind color class
-}
