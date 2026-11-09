@@ -5,21 +5,54 @@
 // ============================================
 
 import { Link, useLocation } from "react-router-dom";
+import { useEffect } from "react";
 import { useScrollTop } from "@/hooks/useScrollTop";
 import { SIMULATORS } from "@/utils/simulators";
+import pageMetadata from "@/lib/seo/pageMetadata.json";
 
 interface LayoutProps {
   children: React.ReactNode;
   title: string;
   description?: string;
+  hasPageHeading?: boolean;
 }
 
-export default function Layout({ children, title }: LayoutProps) {
+export default function Layout({ children, title, description, hasPageHeading = false }: LayoutProps) {
   const location = useLocation();
   const isHome = location.pathname === "/";
+  const pathname = location.pathname.replace(/\/+$/, "") || "/";
+  const page = pageMetadata[pathname as keyof typeof pageMetadata];
+  const documentTitle = page?.title ?? title;
+  const documentDescription = description ?? page?.description;
 
   // ページ遷移時に一番上へスクロール（入力内容はZustandで保持）
   useScrollTop();
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    const descriptionMeta = document.head.querySelector<HTMLMetaElement>('meta[name="description"]');
+    const previousDescription = descriptionMeta?.content;
+    let meta = descriptionMeta;
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "description";
+      document.head.appendChild(meta);
+    }
+
+    document.title = documentTitle;
+    if (documentDescription) {
+      meta.content = documentDescription;
+    }
+
+    return () => {
+      document.title = previousTitle;
+      if (previousDescription === undefined) {
+        meta?.remove();
+      } else if (meta) {
+        meta.content = previousDescription;
+      }
+    };
+  }, [documentTitle, documentDescription]);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 font-sans antialiased">
@@ -53,6 +86,7 @@ export default function Layout({ children, title }: LayoutProps) {
 
       {/* ── メインコンテンツ ── */}
       <main className="max-w-2xl mx-auto px-4 py-8">
+        {!hasPageHeading && <h1 className="sr-only">{isHome ? "お金シミュレーターシリーズ" : title}</h1>}
         {children}
       </main>
 

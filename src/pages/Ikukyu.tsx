@@ -223,7 +223,9 @@ export default function Ikukyu() {
                 <ToggleBtn active={inp.hasPartnerIkukyu} onClick={() => set("hasPartnerIkukyu", true)}>あり（給付率80%）</ToggleBtn>
                 <ToggleBtn active={!inp.hasPartnerIkukyu} onClick={() => set("hasPartnerIkukyu", false)}>なし（給付率67%）</ToggleBtn>
               </div>
-              <p className="text-xs text-gray-400 mt-1">2025年度から産後パパ育休の給付率が80%に引上げ</p>
+              <p className="text-xs text-gray-400 mt-1">
+                2025年度から一定要件のもと出生後休業支援給付金が導入されました。この簡易計算は要件・対象日数を再現せず、最初の6ヶ月を一律80%として扱います。
+              </p>
             </div>
           </Card>
         </section>
@@ -323,7 +325,7 @@ export default function Ikukyu() {
               </div>
               <div>
                 <h2 className="text-base font-bold text-gray-900 dark:text-white mb-2">2025年度からの変更点</h2>
-                <p>産後パパ育休（出生後8週以内・最大4週間）の給付率が80%に引き上げられました。夫婦で育休を取得するとさらに手厚い給付が受けられます。</p>
+                <p>2025年4月から、一定要件のもと出生後休業支援給付金が最大28日間支給され、育児休業給付とあわせて給付率が最大80%となる制度が始まりました。このシミュレーターは同制度の支給要件・対象日数を再現していません。</p>
               </div>
             </div>
           </Card>
@@ -337,7 +339,9 @@ export default function Ikukyu() {
         <SimulatorGrid excludeId="ikukyu" />
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
-          ※本シミュレーションは概算です。実際の給付額はハローワークにご確認ください。
+          ※上限・下限額は2024年度設定です。「産後パパ育休あり」の場合は最初の6ヶ月を一律80%とする簡易計算で、現行制度の支給要件・対象日数を再現しません。実際の給付額・最新の制度は
+          <a className="underline" href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000158500.html" target="_blank" rel="noreferrer">厚生労働省の案内</a>
+          やハローワークでご確認ください。
         </p>
       </div>
     </Layout>

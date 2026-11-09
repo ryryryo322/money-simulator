@@ -385,7 +385,9 @@ export default function Income() {
         <SimulatorGrid excludeId="income" />
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
-          ※本シミュレーションは概算です。実際の税額は税理士にご確認ください。
+          所得税計算は2026年度税制対応の実装に基づく概算です。社会保険料は自治体・加入条件などで異なります。所得税率は
+          <a className="underline" href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2260.htm" target="_blank" rel="noreferrer">国税庁の案内</a>
+          もご確認ください。正確な税額は税理士等にご相談ください。
         </p>
       </div>
     </Layout>

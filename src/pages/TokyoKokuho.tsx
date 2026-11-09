@@ -252,7 +252,7 @@ export default function TokyoKokuho() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
 
-      <Layout title="東京都 国民健康保険料シミュレーター">
+      <Layout title="東京都 国民健康保険料シミュレーター" hasPageHeading>
         <div className="space-y-10">
 
           {/* パンくず */}

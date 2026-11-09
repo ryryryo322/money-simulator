@@ -415,7 +415,9 @@ export default function Furusato() {
         <SimulatorGrid excludeId="furusato" />
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
-          ※本シミュレーションは概算です。正確な金額は各ふるさと納税サイトの控除額シミュレーターでご確認ください。
+          寄付年を指定できず、税額・控除を簡略化した概算です。寄付年の制度、申告状況、他の控除などで実際の額と異なります。制度の詳細は
+          <a className="underline" href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1155.htm" target="_blank" rel="noreferrer">国税庁「ふるさと納税」</a>
+          をご確認ください。
         </p>
       </div>
     </Layout>

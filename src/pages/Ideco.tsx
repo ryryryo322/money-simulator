@@ -330,7 +330,9 @@ export default function Ideco() {
         <SimulatorGrid excludeId="ideco" />
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
-          ※本シミュレーションは概算です。実際の節税額は税理士にご確認ください。
+          掛金上限は加入区分や企業年金の有無で異なります。手数料や受取時の税金は計算に含まれない概算です。最新の加入条件・掛金上限は
+          <a className="underline" href="https://www.ideco-koushiki.jp/" target="_blank" rel="noreferrer">iDeCo公式サイト</a>
+          でご確認ください。正確な節税額は税理士等にご相談ください。
         </p>
       </div>
     </Layout>

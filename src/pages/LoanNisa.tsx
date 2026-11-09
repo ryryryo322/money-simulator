@@ -291,7 +291,9 @@ export default function LoanNisa() {
         <SimulatorGrid excludeId="loan-nisa" />
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
-          ※本シミュレーションは参考値です。実際の数値は金融機関にご確認ください。
+          金利と運用利回りを入力値で固定した試算です。住宅取得費用、金利変動、NISA制度の投資枠や手数料は判定しません。NISA制度の詳細は
+          <a className="underline" href="https://www.fsa.go.jp/policy/nisa2/know/index.html" target="_blank" rel="noreferrer">金融庁の案内</a>
+          をご確認ください。住宅ローンの条件は金融機関にご確認ください。
         </p>
       </div>
     </Layout>

@@ -3,8 +3,8 @@
 // （index.htmlに固定のcanonicalを置くと全ページが同じURLを指してしまうため、
 //   固定値は置かず、ここでルートごとに設定します）
 //
-// - お金シミュレーター： https://r-tool-lab.jp/income （末尾スラッシュなし）
-// - フリーランスナビ  ： https://r-tool-lab.jp/freelance/agents/ （末尾スラッシュあり）
+// - トップページ      ： https://r-tool-lab.jp/
+// - 各ページ          ： https://r-tool-lab.jp/income/ （末尾スラッシュあり）
 // ============================================
 
 import { useEffect } from "react";
@@ -13,12 +13,8 @@ import { useLocation } from "react-router-dom";
 const ORIGIN = "https://r-tool-lab.jp";
 
 export function buildCanonicalUrl(pathname: string): string {
-  if (pathname === "/freelance" || pathname.startsWith("/freelance/")) {
-    const p = pathname.replace(/\/+$/, "");
-    return `${ORIGIN}${p}/`;
-  }
   const p = pathname.replace(/\/+$/, "");
-  return `${ORIGIN}${p === "" ? "/" : p}`;
+  return `${ORIGIN}${p === "" ? "/" : `${p}/`}`;
 }
 
 export default function CanonicalManager() {
