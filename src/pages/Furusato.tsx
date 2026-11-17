@@ -332,12 +332,12 @@ export default function Furusato() {
 
             {/* ふるさと本舗 */}
             <a href="https://px.a8.net/svt/ejp?a8mat=4B8113+E4G7EA+5IMU+5YRHE"
-              target="_blank" rel="nofollow noopener noreferrer"
+              target="_blank" rel="nofollow sponsored noopener"
               className="flex items-center gap-4 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl rounded-2xl border border-white/60 dark:border-gray-700/60 shadow-sm p-4 active:opacity-70 transition-opacity"
             >
               <div className="w-12 h-12 rounded-xl bg-orange-500 flex items-center justify-center text-2xl flex-shrink-0">🏯</div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-orange-500 font-semibold mb-0.5">ふるさと納税</p>
+                <p className="text-xs text-orange-500 font-semibold mb-0.5">ふるさと納税 <span className="font-bold">PR</span></p>
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">ふるさと本舗</p>
                 <p className="text-xs text-gray-400 mt-0.5">全国の美味しい特産品に特化したふるさと納税サイト →</p>
               </div>
@@ -347,12 +347,12 @@ export default function Furusato() {
 
             {/* au PAY ふるさと納税 */}
             <a href="https://px.a8.net/svt/ejp?a8mat=4B8113+E22GZ6+54OC+5YRHE"
-              target="_blank" rel="nofollow noopener noreferrer"
+              target="_blank" rel="nofollow sponsored noopener"
               className="flex items-center gap-4 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl rounded-2xl border border-white/60 dark:border-gray-700/60 shadow-sm p-4 active:opacity-70 transition-opacity"
             >
               <div className="w-12 h-12 rounded-xl bg-brand-500 flex items-center justify-center text-2xl flex-shrink-0">📱</div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-brand-500 font-semibold mb-0.5">ふるさと納税</p>
+                <p className="text-xs text-brand-500 font-semibold mb-0.5">ふるさと納税 <span className="font-bold">PR</span></p>
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">au PAY ふるさと納税</p>
                 <p className="text-xs text-gray-400 mt-0.5">貯まったPontaポイントで寄附できる →</p>
               </div>
@@ -362,12 +362,12 @@ export default function Furusato() {
 
             {/* ウイスキーふるさと納税 */}
             <a href="https://px.a8.net/svt/ejp?a8mat=4B8113+E3URSI+5U6O+BX3J6"
-              target="_blank" rel="nofollow noopener noreferrer"
+              target="_blank" rel="nofollow sponsored noopener"
               className="flex items-center gap-4 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl rounded-2xl border border-white/60 dark:border-gray-700/60 shadow-sm p-4 active:opacity-70 transition-opacity"
             >
               <div className="w-12 h-12 rounded-xl bg-amber-700 flex items-center justify-center text-2xl flex-shrink-0">🥃</div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-amber-700 font-semibold mb-0.5">ふるさと納税</p>
+                <p className="text-xs text-amber-700 font-semibold mb-0.5">ふるさと納税 <span className="font-bold">PR</span></p>
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">ウイスキーふるさと納税</p>
                 <p className="text-xs text-gray-400 mt-0.5">投資家・富裕層に人気。希少ウイスキーをふるさと納税で →</p>
               </div>
