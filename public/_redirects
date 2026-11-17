@@ -2,3 +2,9 @@
 # Javaガイド記事を /freelance/guide/ 配下へ移動（技術別の記事を増やせる構成にするため）
 /freelance/java    /freelance/guide/java/  301
 /freelance/java/   /freelance/guide/java/  301
+
+# 末尾スラッシュなしのURLを正規URLへ統一
+/income             /income/                 301
+/micro-corp         /micro-corp/             301
+/kokuho             /kokuho/                 301
+/freelance/agents   /freelance/agents/       301
