@@ -255,8 +255,6 @@ export default function TokyoKokuho() {
 
       <Layout title="東京都 国民健康保険料シミュレーター" hasPageHeading>
         <div className="space-y-10">
-          <FreelanceCrossLink />
-
           {/* パンくず */}
           <nav className="text-xs text-gray-400" aria-label="パンくずリスト">
             <Link to="/" className="hover:text-brand-500">ホーム</Link>
@@ -553,6 +551,8 @@ export default function TokyoKokuho() {
               こちら →
             </Link>
           </div>
+
+          <FreelanceCrossLink from="tokyo-kokuho" />
 
           <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
             出典：東京都保健医療局「令和8年度 特別区国民健康保険料一覧表」（令和8年4月1日現在）<br />

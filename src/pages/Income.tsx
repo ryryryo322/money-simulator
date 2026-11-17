@@ -110,8 +110,6 @@ export default function Income() {
   return (
     <Layout title="手取りシミュレーター">
       <div className="space-y-10">
-        <FreelanceCrossLink />
-
         {/* 共通設定 */}
         <section>
           <SectionTitle color="purple">👤 共通設定</SectionTitle>
@@ -385,6 +383,7 @@ export default function Income() {
 
         <AdSlot slot="result" context="income" />
         <SimulatorGrid excludeId="income" />
+        <FreelanceCrossLink from="income" />
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
           所得税計算は2026年度税制対応の実装に基づく概算です。社会保険料は自治体・加入条件などで異なります。所得税率は
