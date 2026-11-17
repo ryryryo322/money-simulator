@@ -8,6 +8,7 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import Layout from "@/components/Layout";
+import FreelanceCrossLink from "@/components/FreelanceCrossLink";
 import { Card, SectionTitle, SliderInput } from "@/components/ui";
 import { calcKyuyoDeduction as calcKyuyoDeductionYen } from "@/lib/tax";
 import { manToYen, yenToMan } from "@/lib/formatter";
@@ -254,6 +255,7 @@ export default function TokyoKokuho() {
 
       <Layout title="東京都 国民健康保険料シミュレーター" hasPageHeading>
         <div className="space-y-10">
+          <FreelanceCrossLink />
 
           {/* パンくず */}
           <nav className="text-xs text-gray-400" aria-label="パンくずリスト">

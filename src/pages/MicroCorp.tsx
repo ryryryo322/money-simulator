@@ -12,6 +12,7 @@ import {
 import Layout from "@/components/Layout";
 import { Card, SectionTitle, SliderInput, StatRow } from "@/components/ui";
 import AdSlot from "@/components/AdSlot";
+import FreelanceCrossLink from "@/components/FreelanceCrossLink";
 import SimulatorGrid from "@/components/SimulatorGrid";
 
 import { calcSolo, calcCorp, calcRewardTrials, getBestReward, calcDual } from "@/features/micro-corp/calc";
@@ -187,6 +188,7 @@ export default function MicroCorp() {
       />
 
       <div className="space-y-10">
+        <FreelanceCrossLink />
 
         {/* パターン切り替え */}
         <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-2xl">
