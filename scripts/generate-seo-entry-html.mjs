@@ -93,6 +93,9 @@ const routes = [
   ["/freelance/diagnosis/", freelanceMetadata.diagnosis],
   ["/freelance/guide/", freelanceMetadata.guide],
   ["/freelance/guide/java/", freelanceMetadata.javaGuide],
+  ["/freelance/guide/remote/", freelanceMetadata.remoteGuide],
+  ["/freelance/guide/regional/", freelanceMetadata.regionalGuide],
+  ["/freelance/guide/experience/", freelanceMetadata.experienceGuide],
 ];
 
 for (const [route, page] of routes) {
