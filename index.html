@@ -8,30 +8,19 @@
     <meta name="description" content="会社員・個人事業主の手取り計算、住宅ローン、NISAなど、お金に関するシミュレーターを無料で提供します。" />
     <!-- build時にページ別canonicalを出力し、React実行後もCanonicalManagerが現在のURLに合わせて更新します -->
 
-    <!-- ============================================
-         アナリティクス設定エリア
-         以下のコメントを外して各コードを貼り付けてください
-         ============================================ -->
-
-    <!-- Google Tag Manager (GTM) -->
-    <!-- <script>(function(w,d,s,l,i){...})(window,document,'script','dataLayer','GTM-XXXXXXX');</script> -->
-
-    <!-- Google Analytics (GA4) - GTMを使う場合は不要 -->
-    <!-- <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+    <!-- GA4は本番ドメインだけで初期化し、SPA側からページビューを送信します。 -->
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-XXXXXXXXXX');
-    </script> -->
-
-    <!-- Microsoft Clarity -->
-    <!-- <script type="text/javascript">
-      (function(c,l,a,r,i,t,y){...})(window, document, "clarity", "script", "XXXXXXXXXX");
-    </script> -->
-
-    <!-- Google Search Console -->
-    <!-- <meta name="google-site-verification" content="XXXXXXXXXX" /> -->
+      if (window.location.hostname === 'r-tool-lab.jp') {
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function(){ window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', 'G-29HFFPPBRN', { send_page_view: false });
+        var gaScript = document.createElement('script');
+        gaScript.async = true;
+        gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-29HFFPPBRN';
+        document.head.appendChild(gaScript);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
