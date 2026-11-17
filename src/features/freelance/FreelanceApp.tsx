@@ -11,6 +11,9 @@ import AgentsPage from "./pages/AgentsPage";
 import DiagnosisPage from "./pages/DiagnosisPage";
 import GuideIndexPage from "./pages/GuideIndexPage";
 import JavaGuidePage from "./pages/JavaGuidePage";
+import RemoteGuidePage from "./pages/RemoteGuidePage";
+import RegionalGuidePage from "./pages/RegionalGuidePage";
+import ExperienceGuidePage from "./pages/ExperienceGuidePage";
 import NotFound from "./pages/NotFound";
 
 export default function FreelanceApp() {
@@ -23,6 +26,9 @@ export default function FreelanceApp() {
         <Route path="guide">
           <Route index element={<GuideIndexPage />} />
           <Route path="java" element={<JavaGuidePage />} />
+          <Route path="remote" element={<RemoteGuidePage />} />
+          <Route path="regional" element={<RegionalGuidePage />} />
+          <Route path="experience" element={<ExperienceGuidePage />} />
         </Route>
         {/* 旧URL。本番ではCloudflareの301リダイレクト（public/_redirects）が先に働く。これはその補助 */}
         <Route path="java" element={<Navigate to="/freelance/guide/java/" replace />} />

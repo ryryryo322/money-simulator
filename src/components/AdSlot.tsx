@@ -165,7 +165,7 @@ export default function AdSlot({ slot: _slot, context = "all" }: AdSlotProps) {
             <a
               href={ad.href}
               target="_blank"
-              rel="nofollow noopener noreferrer"
+              rel="nofollow sponsored noopener"
               aria-label={ad.label}
               className="flex items-center gap-4 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl rounded-2xl border border-white/60 dark:border-gray-700/60 shadow-sm p-4 active:opacity-70 transition-opacity"
             >
@@ -174,7 +174,7 @@ export default function AdSlot({ slot: _slot, context = "all" }: AdSlotProps) {
               </div>
               <div className="flex-1 min-w-0">
                 <p className={`text-xs ${colorMap[ad.color].text} font-semibold mb-0.5`}>
-                  {ad.description}
+                  {ad.description} <span className="font-bold">PR</span>
                 </p>
                 <p className="text-sm font-semibold text-gray-900 dark:text-white leading-snug">
                   {ad.label}

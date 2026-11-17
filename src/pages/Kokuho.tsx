@@ -12,6 +12,7 @@ import { Link } from "react-router-dom";
 import Layout from "@/components/Layout";
 import { Card, SectionTitle, SliderInput, StatRow } from "@/components/ui";
 import AdSlot from "@/components/AdSlot";
+import FreelanceCrossLink from "@/components/FreelanceCrossLink";
 import SimulatorGrid from "@/components/SimulatorGrid";
 import { MUNICIPALITIES, findMunicipality } from "@/constants/municipalities";
 import { calcMunicipalityKokuho } from "@/lib/insurance/municipalityKokuho";
@@ -117,6 +118,7 @@ export default function Kokuho() {
   return (
     <Layout title="国民健康保険シミュレーター">
       <div className="space-y-10">
+        <FreelanceCrossLink />
 
         <div className="text-center py-2">
           <p className="text-sm text-gray-500 dark:text-gray-400">

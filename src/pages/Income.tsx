@@ -14,6 +14,7 @@ import {
 import Layout from "@/components/Layout";
 import { Card, SectionTitle, SliderInput, StatRow } from "@/components/ui";
 import AdSlot from "@/components/AdSlot";
+import FreelanceCrossLink from "@/components/FreelanceCrossLink";
 import SimulatorGrid from "@/components/SimulatorGrid";
 
 import { useIncomeSimulator } from "@/hooks/useIncomeSimulator";
@@ -109,6 +110,7 @@ export default function Income() {
   return (
     <Layout title="手取りシミュレーター">
       <div className="space-y-10">
+        <FreelanceCrossLink />
 
         {/* 共通設定 */}
         <section>
