@@ -27,6 +27,8 @@ export type FreelanceEvent =
   | "cross_link_click"; // シミュレーターからフリーランスナビへのリンク
 
 export function track(event: FreelanceEvent, params: Record<string, string | number | boolean | undefined> = {}) {
+  if (typeof window === "undefined" || window.location.hostname !== "r-tool-lab.jp") return;
+
   try {
     const payload = { service: ANALYTICS_SERVICE_LABEL, ...params };
     if (typeof window.gtag === "function") {
