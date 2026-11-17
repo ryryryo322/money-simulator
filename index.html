@@ -8,13 +8,13 @@
     <meta name="description" content="会社員・個人事業主の手取り計算、住宅ローン、NISAなど、お金に関するシミュレーターを無料で提供します。" />
     <!-- build時にページ別canonicalを出力し、React実行後もCanonicalManagerが現在のURLに合わせて更新します -->
 
-    <!-- GA4は本番ドメインだけで初期化し、SPA側からページビューを送信します。 -->
+    <!-- GA4は本番ドメインだけで初期化し、ページビューはGA4の拡張計測に委ねます。 -->
     <script>
       if (window.location.hostname === 'r-tool-lab.jp') {
         window.dataLayer = window.dataLayer || [];
         window.gtag = function(){ window.dataLayer.push(arguments); };
         window.gtag('js', new Date());
-        window.gtag('config', 'G-29HFFPPBRN', { send_page_view: false });
+        window.gtag('config', 'G-29HFFPPBRN');
         var gaScript = document.createElement('script');
         gaScript.async = true;
         gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-29HFFPPBRN';

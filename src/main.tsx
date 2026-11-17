@@ -14,7 +14,6 @@ import Ikukyu from "./pages/Ikukyu";
 import TokyoKokuho from "./pages/TokyoKokuho";
 import UsdJpySimulation from "./pages/UsdJpySimulation";
 import CanonicalManager from "./lib/seo/CanonicalManager";
-import AnalyticsPageTracker from "./components/AnalyticsPageTracker";
 
 // フリーランスナビ（/freelance/ 以下）。遅延読み込みで既存ページに影響しない
 const FreelanceApp = lazy(() => import("./features/freelance/FreelanceApp"));
@@ -23,7 +22,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <CanonicalManager />
-      <AnalyticsPageTracker />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/loan-nisa" element={<LoanNisa />} />

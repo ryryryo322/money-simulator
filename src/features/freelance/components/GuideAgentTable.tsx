@@ -84,36 +84,58 @@ export default function GuideAgentTable({ variant }: { variant: TableVariant }) 
   const rows = getTableRows(variant);
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-      <table className="w-full min-w-[36rem] text-sm border-collapse">
-        <caption className="sr-only">フリーランスエージェントの比較</caption>
-        <thead>
-          <tr>
-            <th scope="col" className="text-left p-3 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800">
-              エージェント
-            </th>
-            {headers[variant].map((header) => (
-              <th key={header} scope="col" className="text-left p-3 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800">
-                {header}
-              </th>
+    <>
+      <div className="sm:hidden space-y-3">
+        {rows.map((row) => (
+          <div
+            key={row.name}
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2"
+          >
+            <p className="text-sm font-bold">{row.name}</p>
+            {row.cells.map((cell, index) => (
+              <div key={headers[variant][index]}>
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {headers[variant][index]}
+                </p>
+                <div className="text-sm leading-relaxed break-words">{cell}</div>
+              </div>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.name}>
-              <th scope="row" className="p-3 text-left align-top font-semibold border-t border-slate-200 dark:border-slate-800">
-                {row.name}
-              </th>
-              {row.cells.map((cell, index) => (
-                <td key={index} className="p-3 align-top leading-relaxed border-t border-slate-200 dark:border-slate-800">
-                  <div className="space-y-1">{cell}</div>
-                </td>
+          </div>
+        ))}
+      </div>
+      <div className="hidden sm:block">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <table className="w-full min-w-[36rem] text-sm border-collapse">
+            <caption className="sr-only">フリーランスエージェントの比較</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="text-left p-3 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800">
+                  エージェント
+                </th>
+                {headers[variant].map((header) => (
+                  <th key={header} scope="col" className="text-left p-3 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800">
+                    {header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.name}>
+                  <th scope="row" className="p-3 text-left align-top font-semibold border-t border-slate-200 dark:border-slate-800">
+                    {row.name}
+                  </th>
+                  {row.cells.map((cell, index) => (
+                    <td key={index} className="p-3 align-top leading-relaxed border-t border-slate-200 dark:border-slate-800">
+                      <div className="space-y-1">{cell}</div>
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </>
   );
 }

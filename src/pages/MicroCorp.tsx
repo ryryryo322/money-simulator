@@ -188,8 +188,6 @@ export default function MicroCorp() {
       />
 
       <div className="space-y-10">
-        <FreelanceCrossLink />
-
         {/* パターン切り替え */}
         <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-2xl">
           <button
@@ -535,6 +533,7 @@ export default function MicroCorp() {
 
         {/* 他のシミュレーター */}
         <SimulatorGrid excludeId="microcorp" />
+        <FreelanceCrossLink from="micro-corp" />
 
         {/* 広告（ページ最下部） */}
 

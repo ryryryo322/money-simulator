@@ -118,8 +118,6 @@ export default function Kokuho() {
   return (
     <Layout title="国民健康保険シミュレーター">
       <div className="space-y-10">
-        <FreelanceCrossLink />
-
         <div className="text-center py-2">
           <p className="text-sm text-gray-500 dark:text-gray-400">
             自治体ごとの料率・区分に基づいて国保料を計算します
@@ -282,6 +280,7 @@ export default function Kokuho() {
         </section>
 
         <SimulatorGrid excludeId="kokuho" />
+        <FreelanceCrossLink from="kokuho" />
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
           ※本シミュレーションは各自治体の公式情報をもとにした概算です。実際の保険料は自治体からの通知額が優先されます。軽減制度の判定は簡易判定であり、正確な判定には世帯全員の所得等の情報が必要です。
