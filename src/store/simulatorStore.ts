@@ -148,11 +148,10 @@ const kokuhoInitial: KokuhoInputs = {
 
 const tokyoKokuhoInitial: TokyoKokuhoInputs = {
   ward: "新宿区",
-  incomeType: "employee",
-  annualIncome: 500,
-  businessIncome: 400,
-  age: 35,
-  members: 1,
+  insuredMembers: [{ age: 35, incomeType: "employee", income: 500 }],
+  additionalHouseholdIncome: 0,
+  additionalHouseholdWageEarners: 0,
+  formerMembers: 0,
 };
 
 // ── ストア定義 ───────────────────────────────
@@ -280,10 +279,15 @@ export const useSimulatorStore = create<SimulatorStore>((set, get) => ({
       // TokyoKokuho
       tokyoKokuho: {
         ...s.tokyoKokuho,
-        incomeType: profile.workType,
-        annualIncome: profile.income,
-        businessIncome: freelanceBusinessIncomeMan,
-        age: profile.age,
+        insuredMembers: [
+          {
+            ...s.tokyoKokuho.insuredMembers[0],
+            age: profile.age,
+            incomeType: profile.workType,
+            income: profile.workType === "employee" ? profile.income : freelanceBusinessIncomeMan,
+          },
+          ...s.tokyoKokuho.insuredMembers.slice(1),
+        ],
       },
     }));
   },

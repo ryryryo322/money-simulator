@@ -1,347 +1,454 @@
-// ============================================
-// 育休手当シミュレーター
-// /ikukyu
-// ============================================
-
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import Layout from "@/components/Layout";
-import { Card, SectionTitle, SliderInput, StatRow } from "@/components/ui";
+import { Card, SectionTitle } from "@/components/ui";
 import AdSlot from "@/components/AdSlot";
 import SimulatorGrid from "@/components/SimulatorGrid";
+import { calcIkukyu, type EligibilityAnswer, type IkukyuInputs } from "@/lib/ikukyu";
 
-// ── 定数 ─────────────────────────────────────
+const initialInputs: IkukyuInputs = {
+  healthInsured: true,
+  standardRemunerationAverage: 300_000,
+  standardRemunerationMonths: 12,
+  expectedBirthDate: "2027-01-15",
+  actualBirthDate: "",
+  multiplePregnancy: false,
+  maternityLeaveStartDate: "",
+  maternityLeaveEndDate: "",
+  salaryPaidDays: 0,
+  salaryPerPaidDay: 0,
+  childcareAverageMonthlyWage: 300_000,
+  childcareLeaveDays: 365,
+  childcareLeaveStartDate: "",
+  spouseLeaveEligible: "unknown",
+  spouseRequirementException: "unknown",
+};
 
-/** 育児休業給付金の給付率 */
-const RATE_FIRST_6M = 0.67;   // 最初の180日（67%）
-const RATE_AFTER_6M = 0.50;   // 181日以降（50%）
+const answerLabels: Record<EligibilityAnswer, string> = {
+  yes: "はい",
+  no: "いいえ",
+  unknown: "わからない",
+};
 
-/** 上限・下限（2024年度） */
-const MAX_DAILY_FIRST = 15690; // 最初の6ヶ月の日額上限（円）
-const MAX_DAILY_AFTER = 13700; // 6ヶ月以降の日額上限（円）
-const MIN_DAILY = 2869;        // 日額下限（円）
-
-/** 社会保険料免除（育休中は免除） */
-const SHAKAI_HOKEN_RATE = 0.147;
-
-/** 所得税・住民税（育休手当は非課税） */
-// 育児休業給付金は非課税
-
-// ── 型定義 ────────────────────────────────────
-
-type ParentType = "mother" | "father";
-
-interface IkukyuInputs {
-  parentType: ParentType;     // 母 or 父
-  monthlyIncome: number;      // 月収（万円・手取り前）
-  ikukyuMonths: number;       // 育休取得月数
-  hasPartnerIkukyu: boolean;  // パパ・ママ育休（両親育休）
-}
-
-interface IkukyuResult {
-  dailyWage: number;          // 日額賃金（円）
-  firstBenefit: number;       // 最初の6ヶ月の給付金（月額・円）
-  afterBenefit: number;       // 6ヶ月以降の給付金（月額・円）
-  totalBenefit: number;       // 総受給額（万円）
-  socialInsuranceSaving: number; // 社会保険料免除額（月・万円）
-  monthlyDetails: {
-    month: number;
-    benefit: number;
-    rate: number;
-  }[];
-  effectiveRate: number;      // 実質給付率（社保免除含む）
-}
-
-// ── 計算ロジック ─────────────────────────────
-
-function calcIkukyu(inp: IkukyuInputs): IkukyuResult {
-  const { monthlyIncome, ikukyuMonths, hasPartnerIkukyu } = inp;
-
-  // 日額賃金（月収 × 12ヶ月 ÷ 365日）
-  const annualIncome = monthlyIncome * 10000 * 12;
-  const dailyWage = Math.round(annualIncome / 365);
-
-  // パパ・ママ育休の場合は最初の28日間が80%給付（2025年〜）
-  // ※ここでは簡易計算として67%で統一
-  const firstRate = hasPartnerIkukyu ? 0.80 : RATE_FIRST_6M;
-
-  // 最初の6ヶ月（180日）の月額給付金
-  const firstDailyBenefit = Math.min(
-    Math.max(dailyWage * firstRate, MIN_DAILY),
-    hasPartnerIkukyu ? 15690 : MAX_DAILY_FIRST
-  );
-  const firstBenefit = Math.round(firstDailyBenefit * 30);
-
-  // 6ヶ月以降の月額給付金
-  const afterDailyBenefit = Math.min(
-    Math.max(dailyWage * RATE_AFTER_6M, MIN_DAILY),
-    MAX_DAILY_AFTER
-  );
-  const afterBenefit = Math.round(afterDailyBenefit * 30);
-
-  // 月別詳細
-  const monthlyDetails = Array.from({ length: ikukyuMonths }, (_, i) => {
-    const month = i + 1;
-    const isFirst6 = month <= 6;
-    const benefit = isFirst6 ? firstBenefit : afterBenefit;
-    const rate = isFirst6 ? firstRate : RATE_AFTER_6M;
-    return { month, benefit, rate };
-  });
-
-  // 総受給額
-  const totalBenefitYen = monthlyDetails.reduce((sum, d) => sum + d.benefit, 0);
-  const totalBenefit = Math.round(totalBenefitYen / 10000 * 10) / 10;
-
-  // 社会保険料免除額（月額）
-  const socialInsuranceSaving = Math.round(monthlyIncome * SHAKAI_HOKEN_RATE * 10) / 10;
-
-  // 実質給付率（給付金 + 社保免除）÷ 月収
-  const effectiveMonthlyFirst = (firstBenefit + socialInsuranceSaving * 10000) / (monthlyIncome * 10000);
-  const effectiveRate = Math.round(effectiveMonthlyFirst * 1000) / 10;
-
-  return {
-    dailyWage,
-    firstBenefit,
-    afterBenefit,
-    totalBenefit,
-    socialInsuranceSaving,
-    monthlyDetails,
-    effectiveRate,
-  };
-}
-
-// ── トグルボタン ─────────────────────────────
-
-const ToggleBtn = ({ active, onClick, children }: {
-  active: boolean; onClick: () => void; children: React.ReactNode;
-}) => (
-  <button onClick={onClick} className={`flex-1 py-2 rounded-xl text-sm font-medium border transition-colors ${
-    active ? "bg-brand-500 text-white border-brand-500"
-    : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700"
-  }`}>{children}</button>
-);
-
-// ── FAQ ──────────────────────────────────────
-
-const FAQ_LIST = [
-  {
-    q: "育児休業給付金とは？",
-    a: "雇用保険から支給される給付金です。育休取得前の賃金の67%（最初の6ヶ月）または50%（以降）が支給されます。非課税のため手取りベースでの減少は思ったより少ないです。",
-  },
-  {
-    q: "社会保険料が免除される？",
-    a: "育休中は健康保険・厚生年金の保険料が本人分・会社負担分ともに免除されます。免除期間も年金の加入期間としてカウントされるため、将来の年金額に影響しません。",
-  },
-  {
-    q: "パパ・ママ育休とは？",
-    a: "2022年に創設された「産後パパ育休（出生時育児休業）」制度です。子どもの出生後8週間以内に最大4週間取得でき、その間の給付率が80%になります（2025年度から）。",
-  },
-  {
-    q: "個人事業主は育休手当をもらえる？",
-    a: "育児休業給付金は雇用保険の制度のため、個人事業主・フリーランスは対象外です。国民年金の産前産後免除制度は利用できます。",
-  },
-  {
-    q: "育休中に働いたらどうなる？",
-    a: "月10日以下（または80時間以下）の就業であれば給付金を受け取れます。それを超えると給付金が支給停止になる場合があります。",
-  },
-] as const;
-
-function FaqItem({ q, a }: { q: string; a: string }) {
-  const [open, setOpen] = useState(false);
+function ChoiceButton<T extends string>({
+  value,
+  selected,
+  label,
+  onChange,
+}: {
+  value: T;
+  selected: T;
+  label: string;
+  onChange: (value: T) => void;
+}) {
   return (
-    <div className="border-b border-gray-100 dark:border-gray-800 last:border-0">
-      <button onClick={() => setOpen(!open)} className="w-full text-left py-3 flex justify-between items-center gap-2">
-        <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{q}</span>
-        <span className="text-gray-400 text-lg flex-shrink-0">{open ? "−" : "+"}</span>
-      </button>
-      {open && <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed pb-3">{a}</p>}
-    </div>
+    <button
+      type="button"
+      aria-pressed={selected === value}
+      onClick={() => onChange(value)}
+      className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
+        selected === value
+          ? "border-brand-500 bg-brand-500 text-white"
+          : "border-gray-200 bg-white text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+      }`}
+    >
+      {label}
+    </button>
   );
 }
 
-// ── メインコンポーネント ──────────────────────
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  unit,
+  help,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  unit: string;
+  help?: string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="mb-4 block">
+      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
+      <span className="flex items-center gap-2">
+        <input
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={event => onChange(Math.min(max, Math.max(min, Number(event.target.value) || 0)))}
+          className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+        />
+        <span className="shrink-0 text-sm text-gray-500">{unit}</span>
+      </span>
+      {help && <span className="mt-1 block text-xs leading-relaxed text-gray-400">{help}</span>}
+    </label>
+  );
+}
+
+function DateField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="mb-4 block">
+      <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
+      <input
+        type="date"
+        value={value}
+        onChange={event => onChange(event.target.value)}
+        className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+      />
+    </label>
+  );
+}
+
+function AnswerField({
+  label,
+  value,
+  help,
+  onChange,
+}: {
+  label: string;
+  value: EligibilityAnswer;
+  help: string;
+  onChange: (value: EligibilityAnswer) => void;
+}) {
+  return (
+    <fieldset className="mb-5">
+      <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-300">{label}</legend>
+      <div className="flex gap-2">
+        {(["yes", "no", "unknown"] as const).map(answer => (
+          <ChoiceButton
+            key={answer}
+            value={answer}
+            selected={value}
+            label={answerLabels[answer]}
+            onChange={onChange}
+          />
+        ))}
+      </div>
+      <p className="mt-1 text-xs leading-relaxed text-gray-400">{help}</p>
+    </fieldset>
+  );
+}
 
 export default function Ikukyu() {
-  const [inp, setInp] = useState<IkukyuInputs>({
-    parentType: "mother",
-    monthlyIncome: 30,
-    ikukyuMonths: 12,
-    hasPartnerIkukyu: false,
-  });
+  const [inputs, setInputs] = useState(initialInputs);
+  const set = <K extends keyof IkukyuInputs>(key: K, value: IkukyuInputs[K]) =>
+    setInputs(previous => ({ ...previous, [key]: value }));
+  const result = useMemo(() => calcIkukyu(inputs), [inputs]);
+  const fmtYen = (amount: number) => `${Math.round(amount).toLocaleString()}円`;
+  const fmtDate = (date: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString("ja-JP") : "未入力";
 
-  const set = <K extends keyof IkukyuInputs>(key: K, val: IkukyuInputs[K]) =>
-    setInp(prev => ({ ...prev, [key]: val }));
-
-  const result = useMemo(() => calcIkukyu(inp), [inp]);
-
-  const fmtYen = (n: number) => `${Math.round(n).toLocaleString()}円`;
-  const fmtMan = (n: number) => `${n.toLocaleString()}万円`;
+  const supportStatus = result.supportEligibility === "eligible"
+    ? "対象要件を満たす入力です"
+    : result.supportEligibility === "ineligible"
+      ? "入力条件では対象外です"
+      : "要件を確認できないため金額は未確定です";
+  const totalPendingMessage = result.periodIssue
+    ?? (!inputs.actualBirthDate
+      ? "実際の出生日が未入力のため、予定日を仮定した参考計算です。合計額は確定していません。"
+      : "出生後休業支援給付金の要件が未確認のため、合計額は確定していません。");
 
   return (
-    <Layout title="育休手当シミュレーター">
-      <div className="space-y-10">
-
-        <div className="text-center py-2">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            育休中の給付金・社会保険料免除額をシミュレーションします
+    <Layout title="育児休業給付金シミュレーター" hasPageHeading>
+      <div className="space-y-8">
+        <header className="space-y-2">
+          <h1 className="text-xl font-black leading-snug text-gray-900 dark:text-white">
+            育児休業給付金シミュレーター
+            <span className="block text-brand-500">出産手当金・育休手当を計算</span>
+          </h1>
+          <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+            標準報酬月額と休業前の賃金、出産予定日・育休期間から、出産手当金、育児休業給付金、出生後休業支援給付金を概算します。
           </p>
-          <p className="text-xs text-gray-400 mt-1">※会社員・公務員向け（個人事業主は対象外）</p>
-        </div>
+        </header>
 
-        {/* 入力 */}
         <section>
-          <SectionTitle color="purple">👶 育休の設定</SectionTitle>
+          <SectionTitle color="purple">出産手当金の入力</SectionTitle>
           <Card>
-            {/* 取得者 */}
-            <div className="mb-5">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">育休取得者</p>
+            <p className="mb-4 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+              出産手当金は健康保険の被保険者本人が対象です（被扶養者・国民健康保険の加入者は対象外）。直近12か月分の平均、または12か月未満の場合は継続した月数と平均を入力してください。
+            </p>
+            <fieldset className="mb-5">
+              <legend className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">健康保険の被保険者本人ですか？</legend>
               <div className="flex gap-2">
-                <ToggleBtn active={inp.parentType === "mother"} onClick={() => set("parentType", "mother")}>👩 ママ</ToggleBtn>
-                <ToggleBtn active={inp.parentType === "father"} onClick={() => set("parentType", "father")}>👨 パパ</ToggleBtn>
+                <ChoiceButton value="yes" selected={inputs.healthInsured ? "yes" : "no"} label="はい" onChange={() => set("healthInsured", true)} />
+                <ChoiceButton value="no" selected={inputs.healthInsured ? "yes" : "no"} label="いいえ" onChange={() => set("healthInsured", false)} />
               </div>
-            </div>
-
-            <SliderInput
-              label="育休前の月収（額面）"
-              value={inp.monthlyIncome}
-              min={15} max={100} step={1} unit="万円"
-              onChange={v => set("monthlyIncome", v)}
+            </fieldset>
+            <NumberField
+              label="標準報酬月額の平均"
+              value={inputs.standardRemunerationAverage}
+              min={0}
+              max={1_390_000}
+              step={1_000}
+              unit="円／月"
+              help="直近12か月の平均額を入力。12か月未満の場合は、継続した加入月数の平均額を入力します。"
+              onChange={value => set("standardRemunerationAverage", value)}
             />
-
-            <SliderInput
-              label="育休取得月数"
-              value={inp.ikukyuMonths}
-              min={1} max={24} step={1} unit="ヶ月"
-              onChange={v => set("ikukyuMonths", v)}
+            <NumberField
+              label="支給開始日前に継続して加入していた月数"
+              value={inputs.standardRemunerationMonths}
+              min={1}
+              max={12}
+              unit="か月"
+              help="12か月未満の場合、平均額と32万円のいずれか低い額を計算基準にします（2025年4月以降の支給開始）。"
+              onChange={value => set("standardRemunerationMonths", value)}
             />
-
-            {/* パパ・ママ育休 */}
-            <div className="mb-2">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
-                産後パパ育休（出生後8週以内）
-              </p>
+            <DateField label="出産予定日" value={inputs.expectedBirthDate} onChange={value => set("expectedBirthDate", value)} />
+            <DateField label="実際の出産日（未出産の場合は空欄）" value={inputs.actualBirthDate} onChange={value => set("actualBirthDate", value)} />
+            <fieldset className="mb-5">
+              <legend className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">多胎妊娠</legend>
               <div className="flex gap-2">
-                <ToggleBtn active={inp.hasPartnerIkukyu} onClick={() => set("hasPartnerIkukyu", true)}>あり（給付率80%）</ToggleBtn>
-                <ToggleBtn active={!inp.hasPartnerIkukyu} onClick={() => set("hasPartnerIkukyu", false)}>なし（給付率67%）</ToggleBtn>
+                <ChoiceButton value="no" selected={inputs.multiplePregnancy ? "yes" : "no"} label="単胎" onChange={() => set("multiplePregnancy", false)} />
+                <ChoiceButton value="yes" selected={inputs.multiplePregnancy ? "yes" : "no"} label="多胎" onChange={() => set("multiplePregnancy", true)} />
               </div>
-              <p className="text-xs text-gray-400 mt-1">
-                2025年度から一定要件のもと出生後休業支援給付金が導入されました。この簡易計算は要件・対象日数を再現せず、最初の6ヶ月を一律80%として扱います。
-              </p>
-            </div>
+            </fieldset>
+            <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">実際に産休を取得した期間</p>
+            <DateField
+              label="産休開始日（空欄は産前期間の開始日）"
+              value={inputs.maternityLeaveStartDate}
+              onChange={value => set("maternityLeaveStartDate", value)}
+            />
+            <DateField
+              label="産休終了日（空欄は産後期間の終了日）"
+              value={inputs.maternityLeaveEndDate}
+              onChange={value => set("maternityLeaveEndDate", value)}
+            />
+            <p className="mb-4 text-xs leading-relaxed text-gray-400">
+              産休の取得期間を連続した日付で入力します。法定の産前産後期間外の日付は出産手当金の支給日数に含めません。育休開始日は産後期間と入力した産休期間の翌日以降にしてください。
+            </p>
+            <NumberField
+              label="休業中に給与が支払われた日数"
+              value={inputs.salaryPaidDays}
+              min={0}
+              max={180}
+              unit="日"
+              help="給与支給日の出産手当金は、給与の日額が手当の日額を下回る場合に差額を支給する方法で概算します。"
+              onChange={value => set("salaryPaidDays", value)}
+            />
+            <NumberField
+              label="給与が支払われた日の給与日額"
+              value={inputs.salaryPerPaidDay}
+              min={0}
+              max={100_000}
+              step={100}
+              unit="円／日"
+              help="その期間に対応する給与の日額を入力してください。"
+              onChange={value => set("salaryPerPaidDay", value)}
+            />
           </Card>
         </section>
 
-        {/* 結果サマリー */}
         <section>
-          <SectionTitle color="green">💰 給付金シミュレーション</SectionTitle>
-
-          {/* 実質給付率ハイライト */}
-          <div className="bg-gradient-to-r from-purple-500 to-pink-400 rounded-2xl p-5 mb-4 text-center">
-            <p className="text-white/80 text-xs font-medium mb-1">社会保険料免除込みの実質給付率</p>
-            <p className="text-white text-4xl font-black mb-1">約{result.effectiveRate}%</p>
-            <p className="text-white/70 text-xs">育休手当は非課税のため、手取りの減少は思ったより少ない</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 mb-4">
-            <div className="bg-blue-50 dark:bg-blue-900/20 rounded-2xl p-4 text-center border border-blue-100 dark:border-blue-800">
-              <p className="text-xs text-blue-500 font-semibold mb-1">最初の6ヶ月（月額）</p>
-              <p className="text-xl font-black text-blue-600 dark:text-blue-400">{fmtYen(result.firstBenefit)}</p>
-              <p className="text-xs text-blue-400 mt-0.5">給付率 {inp.hasPartnerIkukyu ? "80" : "67"}%</p>
-            </div>
-            <div className="bg-purple-50 dark:bg-purple-900/20 rounded-2xl p-4 text-center border border-purple-100 dark:border-purple-800">
-              <p className="text-xs text-purple-500 font-semibold mb-1">7ヶ月目以降（月額）</p>
-              <p className="text-xl font-black text-purple-600 dark:text-purple-400">{fmtYen(result.afterBenefit)}</p>
-              <p className="text-xs text-purple-400 mt-0.5">給付率 50%</p>
-            </div>
-          </div>
-
+          <SectionTitle color="blue">育児休業給付金の入力</SectionTitle>
           <Card>
-            <StatRow label="日額賃金（計算基礎）" value={fmtYen(result.dailyWage)} />
-            <StatRow label="社会保険料免除額（月額）" value={fmtMan(result.socialInsuranceSaving)} />
-            <StatRow label="育休取得月数" value={`${inp.ikukyuMonths}ヶ月`} />
-            <StatRow label="給付金総額" value={fmtMan(result.totalBenefit)} highlight />
+            <NumberField
+              label="休業開始前6か月の平均賃金（月額）"
+              value={inputs.childcareAverageMonthlyWage}
+              min={0}
+              max={1_500_000}
+              step={1_000}
+              unit="円／月"
+              help="税・社会保険料控除前の賃金。賞与を除く6か月の総支給額を6で割った額を入力します。"
+              onChange={value => set("childcareAverageMonthlyWage", value)}
+            />
+            <NumberField
+              label="育児休業の取得期間"
+              value={inputs.childcareLeaveDays}
+              min={0}
+              max={730}
+              unit="日"
+              help="給付日数として入力。通常の育休のほか、要件を満たした延長期間を含めて最大2年まで試算できます。"
+              onChange={value => set("childcareLeaveDays", value)}
+            />
+            <DateField
+              label="育児休業の開始日（空欄は産後休業終了後を仮定）"
+              value={inputs.childcareLeaveStartDate}
+              onChange={value => set("childcareLeaveStartDate", value)}
+            />
+            <p className="mb-4 text-xs leading-relaxed text-gray-400">
+              入力した育休日数を開始日から連続する期間として扱います。育休開始日が産後休業の計算期間または入力した産休期間と重なる場合は、例外要件を確認できないため日数・金額を未確定にします。
+            </p>
+            <p className="text-xs leading-relaxed text-gray-400">
+              休業開始時賃金日額は、原則として休業開始前6か月の総支給額（賞与を除く）÷180です。2026年8月1日から2027年7月31日までの賃金日額上限は16,540円、下限は3,203円として計算します。育休開始から180日までは67%、181日目以降は50%です。
+            </p>
+            <p className="mt-2 text-xs leading-relaxed text-gray-400">
+              30日分の支給上限・下限は、67%期間が332,454円・64,380円、50%期間が248,100円・48,045円です。出生後休業支援給付金は28日分で上限60,205円・下限11,658円です。
+            </p>
           </Card>
         </section>
 
-        {/* 月別詳細 */}
         <section>
-          <SectionTitle color="blue">📅 月別給付金</SectionTitle>
+          <SectionTitle color="orange">出生後休業支援給付金の要件確認</SectionTitle>
           <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-gray-100 dark:border-gray-800">
-                    <th className="text-left py-2 text-gray-500 font-medium">月</th>
-                    <th className="text-right py-2 text-gray-500 font-medium">給付率</th>
-                    <th className="text-right py-2 text-gray-500 font-medium">月額給付金</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.monthlyDetails.map(d => (
-                    <tr key={d.month} className="border-b border-gray-50 dark:border-gray-800/50 last:border-0">
-                      <td className="py-2 text-gray-900 dark:text-white font-medium">{d.month}ヶ月目</td>
-                      <td className="py-2 text-right">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                          d.rate >= 0.8 ? "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
-                          : d.rate >= 0.67 ? "bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
-                          : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-                        }`}>
-                          {Math.round(d.rate * 100)}%
-                        </span>
-                      </td>
-                      <td className="py-2 text-right tabular-nums text-gray-900 dark:text-white font-semibold">
-                        {fmtYen(d.benefit)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t border-gray-200 dark:border-gray-700">
-                    <td colSpan={2} className="py-2 text-gray-600 dark:text-gray-400 font-bold">合計</td>
-                    <td className="py-2 text-right tabular-nums text-brand-500 font-black">
-                      {fmtMan(result.totalBenefit)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
+            <p className="mb-4 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+              2025年4月開始。対象となる出生直後の期間中に本人が14日以上休業し、原則として配偶者も14日以上休業する場合、最大28日分を13%追加します。配偶者が休業できない法定例外もあります。
+            </p>
+            <p className="mb-4 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+              本人の対象期間内の育休日数は、出産予定日・出生日と育休開始日から算出します。実際の出生日を入力していない場合は要件を確定せず、合計額を未確定にします。
+            </p>
+            <AnswerField
+              label="配偶者は対象期間に14日以上の育児休業を取得しますか？"
+              value={inputs.spouseLeaveEligible}
+              help="雇用保険の育児休業給付対象の休業、または公務員の育児休業など、制度上認められる取得を指します。"
+              onChange={value => set("spouseLeaveEligible", value)}
+            />
+            <AnswerField
+              label="配偶者の育休要件を免除する例外に該当しますか？"
+              value={inputs.spouseRequirementException}
+              help="配偶者がいない、子の親子関係がない、DVによる別居、無業、自営業・フリーランス、産後休業中、その他育休を取得できない法定事由が対象です。単なる職場都合は含みません。"
+              onChange={value => set("spouseRequirementException", value)}
+            />
+            <p className="text-xs leading-relaxed text-gray-400">
+              例外要件の該当性や必要書類は厚生労働省の簡易診断・ハローワークで確認してください。判断できない場合は「わからない」を選択し、金額を確定表示しないようにします。
+            </p>
+          </Card>
+        </section>
+
+        <section>
+          <SectionTitle color="green">給付金の概算結果</SectionTitle>
+          {result.periodIssue && (
+            <p role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+              {result.periodIssue}
+            </p>
+          )}
+          <div className="mb-4 rounded-2xl bg-gradient-to-r from-purple-500 to-pink-400 p-5 text-center">
+            <p className="mb-1 text-xs font-medium text-white/80">3種類の給付金 合計見込み</p>
+            <p className="text-3xl font-black text-white">
+              {result.totalBenefit === null ? "要件確認後に算出" : fmtYen(result.totalBenefit)}
+            </p>
+            <p className="mt-2 text-xs leading-relaxed text-white/80">
+              {result.totalBenefit === null
+                ? totalPendingMessage
+                : "支給決定額・実際の振込時期を示すものではありません。"}
+            </p>
+          </div>
+          <Card>
+            <h3 className="mb-2 text-sm font-bold text-gray-900 dark:text-white">出産手当金</h3>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">支給対象期間</span>
+              <span className="text-right">{fmtDate(result.maternityPeriodStart)}〜{fmtDate(result.maternityPeriodEnd)}（最大{result.maternityPeriodDays}日）</span>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">支給対象の休業日数</span>
+              <span>{result.maternityLeaveDays}日</span>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">標準報酬月額の計算基準</span>
+              <span>{fmtYen(result.maternityReferenceMonthlyRemuneration)}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">出産手当金の日額</span>
+              <span>{fmtYen(result.maternityDailyBenefit)}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">見込み額</span>
+              <strong>{fmtYen(result.maternityBenefit)}</strong>
+            </div>
+
+            <h3 className="mb-2 mt-5 text-sm font-bold text-gray-900 dark:text-white">育児休業給付金</h3>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">賃金日額（上限・下限適用後）</span>
+              <span>{fmtYen(result.childcareDailyWage)}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">最初の180日（67%）</span>
+              <span>{result.childcareFirstPeriodDays}日・{fmtYen(result.childcareFirstBenefit)}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">産休と重複しない育休日数</span>
+              <span>{result.periodIssue ? "未確定" : `${result.childcareLeaveDays}日（${fmtDate(result.childcareLeaveStart)}〜${fmtDate(result.childcareLeaveEnd)}）`}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">181日目以降（50%）</span>
+              <span>{result.periodIssue ? "未確定" : `${result.childcareAfterPeriodDays}日・${fmtYen(result.childcareAfterBenefit)}`}</span>
+            </div>
+            <div className="flex justify-between gap-3 border-b border-gray-100 py-2 text-sm dark:border-gray-800">
+              <span className="text-gray-500">見込み額</span>
+              <strong>{result.periodIssue ? "未確定" : fmtYen(result.childcareBenefit)}</strong>
+            </div>
+
+            <h3 className="mb-2 mt-5 text-sm font-bold text-gray-900 dark:text-white">出生後休業支援給付金</h3>
+            <div className="flex justify-between gap-3 py-2 text-sm">
+              <span className="text-gray-500">{result.periodIssue ? "期間確認のため未確定" : `${supportStatus}（対象期間内 ${result.supportDays}日）`}</span>
+              <strong>{result.periodIssue || result.supportBenefit === null ? "未確定" : fmtYen(result.supportBenefit)}</strong>
+            </div>
+            <p className="text-xs text-gray-400">
+              対象期間の目安：{fmtDate(result.supportPeriodStart)}〜{fmtDate(result.supportPeriodEnd)}
+            </p>
+            {result.supportEligibility === "eligible" && (
+              <p className="text-xs text-gray-400">休業開始時賃金日額×{result.supportDays}日（最大28日）×13%</p>
+            )}
+          </Card>
+          <p className="mt-3 text-xs leading-relaxed text-gray-500">
+            各給付の支給決定・申請時期と実際の振込時期は異なります。合計は入力条件を単純化した概算であり、休業期間が重なる日は産休・育休の双方に二重計上しません。給与・就業状況による調整、雇用保険の受給資格、延長要件等は審査していません。傷病手当金は計算対象外です。
+          </p>
+        </section>
+
+        <section>
+          <SectionTitle color="blue">計算方法・対象条件</SectionTitle>
+          <Card className="space-y-4 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+            <div>
+              <h3 className="mb-1 font-bold text-gray-900 dark:text-white">出産手当金の計算</h3>
+              <p>支給開始日前12か月の標準報酬月額の平均を基礎に、日額（平均額÷30、10円未満四捨五入）×2/3で計算します。12か月未満では、継続した月の平均と32万円（2025年4月以降）の低い方を使用します。産前は単胎42日・多胎98日、産後は出産翌日から56日目まで。予定日より遅れた日数も支給期間に含めます。休業中の給与が手当日額を下回る場合は差額を見込み額に反映します。</p>
+            </div>
+            <div>
+              <h3 className="mb-1 font-bold text-gray-900 dark:text-white">育児休業給付金の計算</h3>
+              <p>原則、休業開始前6か月の賞与を除く総支給額÷180が休業開始時賃金日額です。日額上限・下限を適用し、最初の180日は67%、181日目以降は50%で試算します。実際の申請は賃金台帳等に基づきハローワークが決定します。</p>
+            </div>
+            <div>
+              <h3 className="mb-1 font-bold text-gray-900 dark:text-white">出生後休業支援給付金の計算</h3>
+              <p>2025年4月から、本人が対象期間中に14日以上休業し、原則として配偶者も14日以上取得するなどの要件を満たす場合に、最大28日分を13%追加します。ひとり親等の法定例外があります。要件が不明な場合は金額を合計に加えません。</p>
             </div>
           </Card>
         </section>
 
-        {/* 広告 */}
         <AdSlot slot="result" context="ikukyu" />
 
-        {/* SEO解説 */}
         <section>
-          <SectionTitle color="blue">📖 育休手当の基礎知識</SectionTitle>
-          <Card>
-            <div className="space-y-5 text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-              <div>
-                <h2 className="text-base font-bold text-gray-900 dark:text-white mb-2">育児休業給付金の仕組み</h2>
-                <p>雇用保険から支給される給付金で、育休開始から180日間は賃金の67%、181日以降は50%が支給されます。非課税のため、手取りベースでの減少は実感より少ないことが多いです。</p>
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-gray-900 dark:text-white mb-2">社会保険料免除の効果</h2>
-                <p>育休中は健康保険・厚生年金保険料が全額免除されます（本人負担＋会社負担）。月収30万円の場合、月約4.4万円の社保が免除されます。この免除分を含めると実質給付率は80〜90%になる場合も。</p>
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-gray-900 dark:text-white mb-2">2025年度からの変更点</h2>
-                <p>2025年4月から、一定要件のもと出生後休業支援給付金が最大28日間支給され、育児休業給付とあわせて給付率が最大80%となる制度が始まりました。このシミュレーターは同制度の支給要件・対象日数を再現していません。</p>
-              </div>
+          <SectionTitle color="purple">よくある質問</SectionTitle>
+          <Card className="space-y-4 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+            <div>
+              <h3 className="font-bold text-gray-900 dark:text-white">育児休業給付金は誰が受給できますか？</h3>
+              <p>雇用保険の被保険者が育児休業を取得し、休業開始前2年間に賃金支払基礎日数11日以上（または就業時間80時間以上）の月が12か月以上あるなどの要件を満たす場合が対象です。個人事業主は雇用保険の対象外です。</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-900 dark:text-white">会社から給与が出るとどうなりますか？</h3>
+              <p>休業期間に対応する賃金額によって給付金が減額・不支給となる場合があります。この試算では出産手当金の給与調整のみを入力できます。育児休業中の給与調整は計算していません。</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-900 dark:text-white">傷病手当金も計算できますか？</h3>
+              <p>傷病手当金は対象外です。出産手当金と傷病手当金は同時に満額受け取れず、支給額による調整があります。加入先の健康保険に確認してください。</p>
             </div>
           </Card>
-        </section>
-
-        <section>
-          <SectionTitle color="purple">❓ よくある質問</SectionTitle>
-          <Card>{FAQ_LIST.map((f, i) => <FaqItem key={i} q={f.q} a={f.a} />)}</Card>
         </section>
 
         <SimulatorGrid excludeId="ikukyu" />
 
-        <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
-          ※上限・下限額は2024年度設定です。「産後パパ育休あり」の場合は最初の6ヶ月を一律80%とする簡易計算で、現行制度の支給要件・対象日数を再現しません。実際の給付額・最新の制度は
-          <a className="underline" href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000158500.html" target="_blank" rel="noreferrer">厚生労働省の案内</a>
-          やハローワークでご確認ください。
+        <p className="pb-4 text-center text-xs leading-relaxed text-gray-400 dark:text-gray-600">
+          制度・金額の根拠：
+          <a className="underline" href="https://www.kyoukaikenpo.or.jp/benefit/childbirth/001/" target="_blank" rel="noreferrer">協会けんぽ「出産手当金」</a>
+          、
+          <a className="underline" href="https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/0000135090_00001.html" target="_blank" rel="noreferrer">厚生労働省「育児休業等給付について」</a>
+          、
+          <a className="underline" href="https://www.mhlw.go.jp/stf/syussyougo_kanishindan_00001.html" target="_blank" rel="noreferrer">出生後休業支援給付金の簡易診断</a>
+          をご確認ください。
         </p>
       </div>
     </Layout>

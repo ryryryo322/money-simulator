@@ -10,107 +10,7 @@ import AdSlot from "@/components/AdSlot";
 import SimulatorGrid from "@/components/SimulatorGrid";
 import { useSimulatorStore } from "@/store/simulatorStore";
 import type { FurusatoInputs } from "@/types/furusato";
-
-// ── 定数 ─────────────────────────────────────
-
-/** 給与所得控除テーブル */
-function calcKyuyoDeduction(income: number): number {
-  if (income <= 162.5) return 55;
-  if (income <= 180) return income * 0.4 - 10;
-  if (income <= 360) return income * 0.3 + 8;
-  if (income <= 660) return income * 0.2 + 44;
-  if (income <= 850) return income * 0.1 + 110;
-  return 195;
-}
-
-/** 所得税率テーブル */
-function calcIncomeTaxRate(taxableIncome: number): number {
-  if (taxableIncome <= 195) return 0.05;
-  if (taxableIncome <= 330) return 0.10;
-  if (taxableIncome <= 695) return 0.20;
-  if (taxableIncome <= 900) return 0.23;
-  if (taxableIncome <= 1800) return 0.33;
-  if (taxableIncome <= 4000) return 0.40;
-  return 0.45;
-}
-
-// ── 計算ロジック ─────────────────────────────
-
-interface FurusatoResult {
-  limit: number;            // 控除上限額（万円）
-  deduction: number;        // 実質負担額（万円）
-  benefit: number;          // お得になる金額（万円）
-  incomeTaxRefund: number;  // 所得税還付（万円）
-  residentTaxRefund: number;// 住民税控除（万円）
-  isOver: boolean;          // 上限超えているか
-}
-
-function calcFurusato(inp: FurusatoInputs): FurusatoResult {
-  const { incomeType, income, expense, blueReturn, dependents, hasSpouse, hasDisability, donation } = inp;
-
-  // 所得計算（会社員 vs 個人事業主で異なる）
-  let baseIncome: number;
-  let socialInsurance: number;
-
-  if (incomeType === "employee") {
-    // 会社員：給与所得控除を適用
-    const kyuyoDeduction = calcKyuyoDeduction(income);
-    baseIncome = income - kyuyoDeduction;
-    socialInsurance = income * 0.147;
-  } else {
-    // 個人事業主：売上 - 経費 - 青色申告控除
-    const businessIncome = Math.max(0, income - expense);
-    baseIncome = Math.max(0, businessIncome - blueReturn);
-    // 国保・国民年金の概算
-    socialInsurance = Math.min(baseIncome * 0.10 + 5, 87) + 20.4;
-  }
-
-  // 所得控除
-  const basicDeduction = 48;
-  const dependentDeduction = dependents * 38;
-  const spouseDeduction = hasSpouse ? 38 : 0;
-  const disabilityDeduction = hasDisability ? 27 : 0;
-
-  const totalDeductions = basicDeduction + dependentDeduction + spouseDeduction
-    + disabilityDeduction + socialInsurance;
-
-  // 課税所得
-  const taxableIncome = Math.max(0, baseIncome - totalDeductions);
-
-  // 所得税率
-  const taxRate = calcIncomeTaxRate(taxableIncome);
-
-  // ふるさと納税の控除上限額計算
-  // 住民税所得割額 × 20% ÷ (1 - 所得税率 × 1.021 - 0.1) + 2000円
-  const residentTaxBase = taxableIncome * 0.10;
-  const limit = Math.round(
-    residentTaxBase * 0.20 / (1 - taxRate * 1.021 - 0.10) + 0.2
-  );
-
-  const effectiveDonation = Math.min(donation, limit);
-  const isOver = donation > limit;
-
-  // 所得税還付 = (寄付額 - 2000) × 所得税率 × 1.021
-  const incomeTaxRefund = Math.max(0, (effectiveDonation - 0.2) * taxRate * 1.021);
-
-  // 住民税控除（基本分 + 特例分）
-  const residentBasic = Math.max(0, (effectiveDonation - 0.2) * 0.10);
-  const residentSpecial = Math.max(0, (effectiveDonation - 0.2) * (1 - taxRate * 1.021 - 0.10));
-  const residentTaxRefund = residentBasic + residentSpecial;
-
-  // 実質負担 = 寄付額 - 所得税還付 - 住民税控除
-  const totalRefund = incomeTaxRefund + residentTaxRefund;
-  const deduction = Math.max(0, effectiveDonation - totalRefund);
-
-  return {
-    limit: Math.round(limit * 10) / 10,
-    deduction: Math.round(deduction * 10) / 10,
-    benefit: Math.round((effectiveDonation - deduction) * 10) / 10,
-    incomeTaxRefund: Math.round(incomeTaxRefund * 10) / 10,
-    residentTaxRefund: Math.round(residentTaxRefund * 10) / 10,
-    isOver,
-  };
-}
+import { calcFurusato } from "@/lib/furusato";
 
 // ── トグルボタン ─────────────────────────────
 
@@ -138,7 +38,7 @@ const FAQ_LIST = [
   },
   {
     q: "控除上限額を超えて寄付したらどうなる？",
-    a: "上限を超えた分は控除されず、全額自己負担になります。例えば上限5万円のところに8万円寄付すると、超過分3万円は控除されません。",
+    a: "控除上限額は、自己負担が原則2,000円に収まる寄付額の目安です。超過後も所得税・住民税の控除が一部続く場合がありますが、各控除の上限や税額を超えて控除されず、差額は自己負担になります。",
   },
   {
     q: "ワンストップ特例とは？",
@@ -150,7 +50,7 @@ const FAQ_LIST = [
   },
   {
     q: "副業収入がある場合は？",
-    a: "副業収入があると確定申告が必要なため、ワンストップ特例は使えません。確定申告で寄付金控除を申告することになります。",
+    a: "副業の内容や金額によって確定申告が必要になる場合があります。確定申告をする場合はワンストップ特例が無効になるため、寄付分も確定申告に含めてください。",
   },
 ] as const;
 
@@ -182,15 +82,20 @@ export default function Furusato() {
   const result = useMemo(() => calcFurusato(inp), [inp]);
 
   const fmtM = (n: number) => `${n.toLocaleString()}万円`;
+  const fmtYen = (amountInMan: number) => `${Math.round(amountInMan * 10_000).toLocaleString()}円`;
 
   return (
-    <Layout title="ふるさと納税シミュレーター">
+    <Layout title="ふるさと納税シミュレーター" hasPageHeading>
       <div className="space-y-10">
 
         {/* ヘッダー */}
-        <div className="text-center py-2">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            年収と家族構成を入力するだけで控除上限額がわかります
+        <div className="py-2">
+          <h1 className="mb-2 text-xl font-black leading-snug text-gray-900 dark:text-white">
+            ふるさと納税シミュレーター
+            <span className="block text-brand-500">控除上限額を計算・シミュレーション</span>
+          </h1>
+          <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+            給与収入または事業収入、経費、扶養などを入力して、ふるさと納税の控除上限額と税控除の目安を試算します。所得税は令和8年分（2026年分）の制度を基準にしています。
           </p>
         </div>
 
@@ -215,7 +120,7 @@ export default function Furusato() {
               <SliderInput
                 label="年収"
                 value={inp.income}
-                min={200} max={3000} step={10} unit="万円"
+                min={0} max={3000} step={10} unit="万円"
                 onChange={v => set("income", v)}
               />
             ) : (
@@ -294,7 +199,7 @@ export default function Furusato() {
             {result.isOver && (
               <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3 mt-2">
                 <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-                  ⚠️ 寄付額が上限（{fmtM(result.limit)}）を超えています。超過分は自己負担になります。
+                  ⚠️ 寄付額が上限の目安（{fmtM(result.limit)}）を超えています。控除後の自己負担額をご確認ください。
                 </p>
               </div>
             )}
@@ -313,16 +218,23 @@ export default function Furusato() {
           </div>
 
           <Card>
-            <StatRow label="寄付金額" value={fmtM(Math.min(inp.donation, result.limit))} />
-            <StatRow label="所得税還付（来年）" value={fmtM(result.incomeTaxRefund)} />
-            <StatRow label="住民税控除（来年）" value={fmtM(result.residentTaxRefund)} />
-            <StatRow label="実質自己負担" value="0.2万円（2,000円）" highlight />
-            <StatRow label="お得になる金額" value={fmtM(result.benefit)} highlight />
+            <StatRow label="寄付金額" value={fmtM(inp.donation)} />
+            <StatRow label="所得税の軽減目安（確定申告）" value={fmtM(result.incomeTaxRefund)} />
+            <StatRow label="住民税基本分（制度上の算式額）" value={fmtM(result.residentBasicFormula)} />
+            <StatRow label="住民税特例分（20%上限適用後）" value={fmtM(result.residentSpecialFormula)} />
+            <StatRow label="住民税控除の適用見込み（所得割額上限後）" value={fmtM(result.residentTaxRefund)} />
+            <StatRow label="実質自己負担額の目安" value={fmtYen(result.deduction)} highlight />
+            <StatRow label="税控除の適用見込み合計" value={fmtM(result.benefit)} highlight />
           </Card>
 
           <p className="text-xs text-gray-400 mt-2 px-1">
-            ※給与所得者・ワンストップ特例利用の場合。副業・医療費控除等がある場合は異なります。
+            ※住民税の基本分は寄付額から2,000円を引いた額（総所得金額等の30%が対象上限）の10%で計算し、特例分には住民税所得割額の20%上限があります。基本分と特例分を合わせた控除額も所得割額を超えないようにしています。均等割は控除上限に含めません。所得税の軽減額は推計税額を上限にし、調整控除など個別の税額控除は反映していないため、実際の控除額はさらに少なくなる場合があります。ワンストップ特例では所得税の還付ではなく、住民税から控除されます。
           </p>
+          {result.residentTaxCreditLimited && (
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 px-1">
+              住民税の基本分・特例分の算式額合計が、試算した所得割額を超えるため、適用見込み額は所得割額までに制限しています。
+            </p>
+          )}
         </section>
 
         {/* おすすめサイト */}
@@ -393,8 +305,12 @@ export default function Furusato() {
                 <p>控除は所得税（確定申告またはワンストップ特例）と住民税の2段階で行われます。住民税の控除は翌年6月以降の住民税から差し引かれます。</p>
               </div>
               <div>
+                <h2 className="text-base font-bold text-gray-900 dark:text-white mb-2">上限額の計算方法</h2>
+                <p>寄付額から2,000円を引いた額を基礎に、所得税の寄附金控除、住民税の基本控除、住民税の特例控除を計算します。基本分の対象寄付額は総所得金額等の30%が上限、特例分は住民税所得割額の20%が上限です。基本分と特例分を合わせた住民税控除額は所得割額を超えない範囲で試算し、均等割は含めません。入力条件から自己負担が原則2,000円となる寄付額を逆算します。</p>
+              </div>
+              <div>
                 <h2 className="text-base font-bold text-gray-900 dark:text-white mb-2">注意点</h2>
-                <p>医療費控除や住宅ローン控除を受けている場合、住民税の控除額が変わることがあります。また返礼品の還元率は寄付額の30%以下と定められています。</p>
+                <p>寄付年を選択せず、令和8年分（2026年分）の所得税の基礎控除・給与所得控除を使用しています。住民税の基礎控除、配偶者・扶養・障害者控除、社会保険料は簡略化して計算し、個人事業主の社会保険料も概算です。扶養親族の年齢・所得、配偶者の所得、特定親族特別控除、医療費控除、住宅ローン控除、生命保険料控除、株式等の所得、住民税の自治体差は反映しません。実際の上限額は税額通知や自治体の試算で確認してください。</p>
               </div>
             </div>
           </Card>
@@ -415,8 +331,16 @@ export default function Furusato() {
         <SimulatorGrid excludeId="furusato" />
 
         <p className="text-center text-xs text-gray-400 dark:text-gray-600 pb-4">
-          寄付年を指定できず、税額・控除を簡略化した概算です。寄付年の制度、申告状況、他の控除などで実際の額と異なります。制度の詳細は
+          本シミュレーションは令和8年分の所得税制度を基準にした概算です。申告状況、他の控除などで実際の額と異なります。制度の詳細は
           <a className="underline" href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1155.htm" target="_blank" rel="noreferrer">国税庁「ふるさと納税」</a>
+          、
+          <a className="underline" href="https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/furusato/mechanism/deduction.html" target="_blank" rel="noreferrer">総務省「税金の控除について」</a>
+          、
+          <a className="underline" href="https://www.tax.metro.tokyo.lg.jp/kazei/life/kojin_ju" target="_blank" rel="noreferrer">東京都主税局「個人住民税」</a>
+          、
+          <a className="underline" href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1199.htm" target="_blank" rel="noreferrer">「基礎控除」</a>
+          、
+          <a className="underline" href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1410.htm" target="_blank" rel="noreferrer">「給与所得控除」</a>
           をご確認ください。
         </p>
       </div>
