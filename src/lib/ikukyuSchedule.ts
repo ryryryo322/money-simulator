@@ -120,3 +120,78 @@ export function buildIkukyuSchedule(result: IkukyuResult): IkukyuSchedule | null
 
   return { batches, spans };
 }
+
+/* ------------------------------------------------------------------ */
+/* 出産手当金の受給スケジュール                                          */
+/* ------------------------------------------------------------------ */
+
+export interface MaternityPart {
+  start: string;
+  end: string;
+  days: number;
+  amount: number;
+  /** 申請できるようになる日の目安（この対象期間が終わった翌日） */
+  earliestApply: string;
+}
+
+export interface MaternityTimeline {
+  /** 産前休業開始（計算に使った休業の最初の日） */
+  leaveStart: string;
+  /** 出産日（未入力のときは予定日） */
+  birthDate: string;
+  birthIsExpected: boolean;
+  /** 産後休業終了（計算に使った休業の最後の日） */
+  leaveEnd: string;
+  /** まとめて申請する場合：産前・産後の全期間が終わった後に1回で申請 */
+  lump: MaternityPart;
+  /** 分けて申請する場合：出産日までの分（出産日は産前に含まれる） */
+  prenatal: MaternityPart | null;
+  /** 分けて申請する場合：出産日の翌日からの分 */
+  postnatal: MaternityPart | null;
+  /** 給与が出た日があり、産前・産後への配分が日数比例の概算になっている */
+  splitIsApproximate: boolean;
+}
+
+/**
+ * 出産手当金の申請・受給スケジュール用の日付と金額を作る。
+ * 金額は calcIkukyu() の出産手当金の額を、産前（出産日まで）と産後（出産日の翌日から）に分けるだけで、
+ * 計算式は変えない。給与が出た日がない場合は日額×日数で分け、合計は必ず元の額と一致する。
+ * 分けた結果が元の額・日数と一致しない場合は null を返す。
+ */
+export function buildMaternityTimeline(result: IkukyuResult, salaryPaidDays: number): MaternityTimeline | null {
+  const total = result.maternityBenefit;
+  if (total <= 0 || result.maternityLeaveDays <= 0) return null;
+  const start = result.maternityEffectiveStart;
+  const end = result.maternityEffectiveEnd;
+  const birth = result.maternityBirthDate;
+  if (!start || !end || !birth || end < start) return null;
+
+  const dayCount = (a: string, b: string) => (b < a ? 0 : Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1);
+  const prenatalEnd = end < birth ? end : birth;
+  const postnatalStart = start > addDays(birth, 1) ? start : addDays(birth, 1);
+  const prenatalDays = dayCount(start, prenatalEnd);
+  const postnatalDays = dayCount(postnatalStart, end);
+  if (prenatalDays + postnatalDays !== result.maternityLeaveDays) return null;
+
+  const splitIsApproximate = salaryPaidDays > 0;
+  const prenatalAmount = splitIsApproximate
+    ? Math.round((total * prenatalDays) / result.maternityLeaveDays)
+    : result.maternityDailyBenefit * prenatalDays;
+  const postnatalAmount = total - prenatalAmount;
+  if (!splitIsApproximate && postnatalAmount !== result.maternityDailyBenefit * postnatalDays) return null;
+
+  return {
+    leaveStart: start,
+    birthDate: birth,
+    birthIsExpected: result.maternityBirthDateIsExpected,
+    leaveEnd: end,
+    lump: { start, end, days: result.maternityLeaveDays, amount: total, earliestApply: addDays(end, 1) },
+    prenatal: prenatalDays > 0
+      ? { start, end: prenatalEnd, days: prenatalDays, amount: prenatalAmount, earliestApply: addDays(prenatalEnd, 1) }
+      : null,
+    postnatal: postnatalDays > 0
+      ? { start: postnatalStart, end, days: postnatalDays, amount: postnatalAmount, earliestApply: addDays(end, 1) }
+      : null,
+    splitIsApproximate,
+  };
+}

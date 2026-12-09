@@ -48,6 +48,10 @@ export interface IkukyuResult {
   /** 出産手当金の計算に使った休業の最初の日・最後の日（法定の期間内に収めたもの） */
   maternityEffectiveStart: string;
   maternityEffectiveEnd: string;
+  /** 出産日。実際の出産日が未入力・不正のときは出産予定日 */
+  maternityBirthDate: string;
+  /** maternityBirthDate が予定日で代用したものかどうか */
+  maternityBirthDateIsExpected: boolean;
   /**
    * 出産日が予定日より早いのに産休開始日が未入力のため、予定日を基準にした産前休業の開始日で
    * 概算していることを示す。true の間は合計額を確定表示しない。
@@ -319,6 +323,8 @@ export function calcIkukyu(inp: IkukyuInputs): IkukyuResult {
     maternityLeaveDays: eligibleMaternityDays,
     maternityEffectiveStart,
     maternityEffectiveEnd,
+    maternityBirthDate: actualDate,
+    maternityBirthDateIsExpected: !actualDateIsValid,
     maternityLeaveStartAssumed,
     childcareLeaveStart: effectiveChildcareStart,
     childcareLeaveEnd,
