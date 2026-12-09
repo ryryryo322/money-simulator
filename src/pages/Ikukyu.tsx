@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { Component, useMemo, useRef, useState, type ReactNode } from "react";
 import Layout from "@/components/Layout";
 import { Card, SectionTitle } from "@/components/ui";
 import AdSlot from "@/components/AdSlot";
@@ -140,7 +140,11 @@ const fmtJaRange = (start: string, end: string) => {
   const [y2, m2, d2] = parts(end);
   return y1 === y2 ? `${fmtJaDate(start)}〜${m2}月${d2}日` : `${fmtJaDate(start)}〜${fmtJaDate(end)}`;
 };
-const isIsoDate = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(`${date}T00:00:00Z`));
+const isIsoDate = (date: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T00:00:00Z`))) return false;
+  const year = Number(date.slice(0, 4));
+  return year >= 2000 && year <= 2100;
+};
 /** 開始日・終了日を両方含む日数。終了日が開始日より前なら0 */
 const daysInclusive = (start: string, end: string) => {
   const diff = Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`);
@@ -581,14 +585,18 @@ function MaternityTimelineView({ steps }: { steps: TimelineStep[] }) {
   );
 }
 
-function basisLabel(item: CalendarItem) {
+function basisLabel(item: CalendarItem, payDays: number | null) {
   if (item.basisKind === "official-limit") return "協会けんぽの案内にもとづく目安";
-  if (item.basisKind === "default-assumption") return "標準条件の仮定";
-  if (item.basisKind === "user-setting") return "設定した日数による目安";
+  if (item.basisKind === "default-assumption") {
+    return payDays !== null ? `申請から振込まで${payDays}日と仮定した目安` : "標準条件の仮定";
+  }
+  if (item.basisKind === "user-setting") {
+    return payDays !== null ? `設定した「申請から振込まで${payDays}日」による目安` : "設定した日数による目安";
+  }
   return "目安";
 }
 
-function ReceiptCalendarView({ calendar }: { calendar: ReceiptCalendar }) {
+function ReceiptCalendarView({ calendar, payDays }: { calendar: ReceiptCalendar; payDays: number | null }) {
   return (
     <ol className="space-y-3">
       {calendar.months.map(month => {
@@ -630,14 +638,18 @@ function ReceiptCalendarView({ calendar }: { calendar: ReceiptCalendar }) {
                         <div className="flex gap-2">
                           <dt className="w-16 shrink-0 font-bold">受取見込み</dt>
                           <dd className="min-w-0">
-                            {month.year}年{month.month}月ごろ（{basisLabel(item)}）
+                            {month.year}年{month.month}月ごろ（{basisLabel(item, payDays)}）
                             {item.monthMayVary ? "・前後の月になる可能性あり" : ""}
                             {item.approximate ? "・金額は概算" : ""}
                           </dd>
                         </div>
                         <div className="flex gap-2">
                           <dt className="w-16 shrink-0 font-bold">振込時期</dt>
-                          <dd className="min-w-0">未確定（申請・審査後に決まります）</dd>
+                          <dd className="min-w-0">
+                            {item.kind === "maternity"
+                              ? "未確定（申請・審査後に決まります）"
+                              : "未確定（勤務先の申請時期や審査状況によって前後します）"}
+                          </dd>
                         </div>
                       </dl>
                     </div>
@@ -674,7 +686,7 @@ function ReceiptCalendarView({ calendar }: { calendar: ReceiptCalendar }) {
 /* ------------------------------------------------------------------ */
 /* ページ本体                                                           */
 /* ------------------------------------------------------------------ */
-export default function Ikukyu() {
+function IkukyuPage() {
   const [inputs, setInputs] = useState(initialInputs);
   const [separateRemuneration, setSeparateRemuneration] = useState(false);
   const [childcareEndDate, setChildcareEndDate] = useState("");
@@ -836,11 +848,10 @@ export default function Ikukyu() {
       <div className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-xl font-black leading-snug text-gray-900 dark:text-white">
-            育児休業給付金シミュレーター
-            <span className="block text-brand-500">出産手当金・育休手当を計算</span>
+            産休・育休でもらえるお金の計算シミュレーター
           </h1>
           <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            標準報酬月額と休業前の賃金、出産予定日・育休期間から、出産手当金、育児休業給付金、出生後休業支援給付金を概算します。
+            出産予定日や実際の出産日、休業前の給与（月額）などから、産休中の出産手当金、育休中の育児休業給付金、出生後休業支援給付金を概算します。給付金ごとの金額と月別の受取見込み、申請時期・受取時期の目安を確認できます。
           </p>
         </header>
 
@@ -1245,8 +1256,9 @@ export default function Ikukyu() {
                 <dd className="break-words text-base font-black tabular-nums text-amber-900 dark:text-amber-100">{fmtYen(calendar.unfixedTotal)}</dd>
               </div>
               <div className="rounded-xl bg-gray-100 p-2 dark:bg-gray-800">
-                <dt className="text-[11px] text-gray-700 dark:text-gray-300">合計</dt>
+                <dt className="text-[11px] text-gray-700 dark:text-gray-300">総額（見込み＋未確定）</dt>
                 <dd className="break-words text-base font-black tabular-nums text-gray-900 dark:text-white">{fmtYen(calendar.grandTotal)}</dd>
+                <dd className="text-[10px] text-gray-600 dark:text-gray-400">受取時期が未確定の分を含みます</dd>
               </div>
             </dl>
             {maternityTimeline && (
@@ -1260,7 +1272,7 @@ export default function Ikukyu() {
             )}
             <div className="mt-4">
               {calendar.months.length > 0 ? (
-                <ReceiptCalendarView calendar={calendar} />
+                <ReceiptCalendarView calendar={calendar} payDays={payDaysParsed.days} />
               ) : (
                 <p className="rounded-xl border border-gray-200 p-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
                   表示できる給付金がありません。入力内容を確認してください。
@@ -1592,6 +1604,18 @@ export default function Ikukyu() {
           <SectionTitle color="purple">よくある質問</SectionTitle>
           <Card className="space-y-4 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
             <div>
+              <h3 className="font-bold text-gray-900 dark:text-white">産休中・育休中はいくらもらえますか？</h3>
+              <p>出産手当金は健康保険上の標準報酬月額や支給対象日数、休業中の給与などで変わります。育児休業給付金は休業開始前の賃金や支給対象日数などで変わります。このシミュレーターでは入力条件に応じた各給付金の概算額と月別受取見込みを表示します。詳しい算式は上の「計算方法・対象条件」をご確認ください。</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-900 dark:text-white">出産手当金と育児休業給付金は何が違いますか？</h3>
+              <p>出産手当金は健康保険の給付で、育児休業給付金は雇用保険の給付です。対象となる休業期間や受給要件が異なります。それぞれの計算方法と対象条件は上の説明をご確認ください。</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-900 dark:text-white">給付金はいつ振り込まれますか？</h3>
+              <p>結果に表示される月別受取見込みや申請時期は目安です。実際の振込時期は申請や審査の状況、勤務先・加入先の手続きによって異なるため、具体的な時期は勤務先や加入先にご確認ください。</p>
+            </div>
+            <div>
               <h3 className="font-bold text-gray-900 dark:text-white">育児休業給付金は誰が受給できますか？</h3>
               <p>雇用保険の被保険者が育児休業を取得し、休業開始前2年間に賃金支払基礎日数11日以上（または就業時間80時間以上）の月が12か月以上あるなどの要件を満たす場合が対象です。個人事業主は雇用保険の対象外です。</p>
             </div>
@@ -1601,7 +1625,7 @@ export default function Ikukyu() {
             </div>
             <div>
               <h3 className="font-bold text-gray-900 dark:text-white">傷病手当金も計算できますか？</h3>
-              <p>傷病手当金は対象外です。出産手当金と傷病手当金は同時に満額受け取れず、支給額による調整があります。加入先の健康保険に確認してください。</p>
+              <p>傷病手当金はこのシミュレーターの計算対象外です。受給の可否や出産手当金との関係は、加入先の健康保険にご確認ください。</p>
             </div>
           </Card>
         </section>
@@ -1619,5 +1643,51 @@ export default function Ikukyu() {
         </p>
       </div>
     </Layout>
+  );
+}
+
+/**
+ * 予期しないエラーが起きても、画面が真っ白にならないようにする保護。
+ * 入力をやり直すボタンで、入力内容を初期状態に戻して再表示する。
+ */
+class IkukyuErrorBoundary extends Component<{ children: ReactNode; onReset: () => void }, { failed: boolean }> {
+  override state: { failed: boolean } = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown) {
+    console.error("育休シミュレーターでエラーが発生しました:", error);
+  }
+
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <Layout title="育児休業給付金シミュレーター" hasPageHeading>
+        <div className="space-y-4">
+          <h1 className="text-xl font-black leading-snug text-gray-900 dark:text-white">育児休業給付金シミュレーター</h1>
+          <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+            表示中にエラーが起きました。入力内容を初期状態に戻して、もう一度お試しください。
+          </p>
+          <button
+            type="button"
+            onClick={this.props.onReset}
+            className="w-full rounded-xl bg-brand-500 px-4 py-3 text-sm font-bold text-white"
+          >
+            入力をやり直す
+          </button>
+        </div>
+      </Layout>
+    );
+  }
+}
+
+export default function Ikukyu() {
+  const [resetKey, setResetKey] = useState(0);
+  return (
+    <IkukyuErrorBoundary key={resetKey} onReset={() => setResetKey(key => key + 1)}>
+      <IkukyuPage />
+    </IkukyuErrorBoundary>
   );
 }

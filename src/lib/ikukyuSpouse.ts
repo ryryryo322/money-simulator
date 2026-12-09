@@ -73,7 +73,11 @@ export interface SpouseJudgement {
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const isIso = (date: string) => ISO.test(date) && Number.isFinite(Date.parse(`${date}T00:00:00Z`));
+const isIso = (date: string) => {
+  if (!ISO.test(date) || !Number.isFinite(Date.parse(`${date}T00:00:00Z`))) return false;
+  const year = Number(date.slice(0, 4));
+  return year >= 2000 && year <= 2100;
+};
 const later = (a: string, b: string) => (a > b ? a : b);
 const earlier = (a: string, b: string) => (a < b ? a : b);
 

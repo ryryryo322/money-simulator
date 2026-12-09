@@ -5,9 +5,14 @@
  */
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const ymd = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
+const ymd = (y: number, m: number, d: number) => `${String(y).padStart(4, "0")}-${pad(m)}-${pad(d)}`;
 const utc = (date: string) => Date.parse(`${date}T00:00:00Z`);
-const shift = (date: string, days: number) => new Date(utc(date) + days * 86_400_000).toISOString().slice(0, 10);
+const shift = (date: string, days: number) => {
+  const timestamp = utc(date) + days * 86_400_000;
+  // 不正な日付や極端な日付では例外を出さず、そのまま返す
+  if (!Number.isFinite(timestamp) || Math.abs(timestamp) > 8.64e15) return date;
+  return new Date(timestamp).toISOString().slice(0, 10);
+};
 const weekday = (date: string) => new Date(utc(date)).getUTCDay(); // 0=日
 
 /** その月の第n月曜日 */
@@ -63,7 +68,7 @@ function holidaysOfYear(year: number): Set<string> {
 
 export function isJapaneseHoliday(date: string): boolean {
   const year = Number(date.slice(0, 4));
-  if (!Number.isFinite(year)) return false;
+  if (!Number.isFinite(year) || year < 1980 || year > 2099) return false; // 春分・秋分の式が使える範囲
   return holidaysOfYear(year).has(date);
 }
 
