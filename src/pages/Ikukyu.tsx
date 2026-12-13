@@ -7,8 +7,8 @@ import { calcIkukyu, type EligibilityAnswer, type IkukyuInputs } from "@/lib/iku
 import {
   buildReceiptCalendar,
   DEFAULT_CHILDCARE_PAY_DAYS,
+  DEFAULT_MATERNITY_PAY_DAYS,
   type CalendarItem,
-  type Insurer,
   type ReceiptCalendar,
 } from "@/lib/ikukyuCalendar";
 import { parseManYen } from "@/lib/ikukyuInput";
@@ -24,9 +24,7 @@ import {
   buildMaternityTimeline,
   type BenefitKind,
   type BenefitSpan,
-  type ApplicationBatch,
   type IkukyuSchedule,
-  type MaternityTimeline,
 } from "@/lib/ikukyuSchedule";
 
 /* ------------------------------------------------------------------ */
@@ -425,178 +423,125 @@ function periodRateText(days67: number, days50: number) {
   return `67%${days67}日＋50%${days50}日`;
 }
 
-function BatchCard({ batch }: { batch: ApplicationBatch }) {
-  const isFirst = batch.number === 1;
+type MaternityMode = "lump" | "split";
+
+function basisLabel(item: CalendarItem) {
+  if (item.basisKind === "default-assumption") return `申請から振込まで${item.payDays}日と仮定した目安`;
+  if (item.basisKind === "user-setting") return `設定した「申請から振込まで${item.payDays}日」による目安`;
+  return "目安";
+}
+
+function DlRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <li className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
-      <div className="px-4 pb-3 pt-4">
-        <p className="text-sm font-black text-blue-700 dark:text-blue-300">【第{batch.number}回】</p>
-        <h4 className="mt-0.5 text-lg font-black text-gray-900 dark:text-white">{fmtJaRange(batch.start, batch.end)}</h4>
-        <p className="text-xs text-gray-500 dark:text-gray-400">対象期間（支給単位期間 {batch.periods.length}つ分）</p>
+    <div className="flex gap-2">
+      <dt className="w-16 shrink-0 font-bold">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  );
+}
+
+function ScheduleRow({
+  item,
+  monthLabel,
+  pending,
+  statutoryEnd,
+}: {
+  item: CalendarItem;
+  monthLabel: string;
+  pending: boolean;
+  statutoryEnd: string;
+}) {
+  const isMaternity = item.kind === "maternity";
+  const noteClass = pending ? "text-amber-800 dark:text-amber-300" : "text-gray-600 dark:text-gray-400";
+  return (
+    <li className={pending ? "px-4 py-3" : `border-l-4 px-4 py-3 ${kindStyle[item.kind].stripe}`}>
+      <div className="flex items-start justify-between gap-3">
+        <p className={`min-w-0 flex-1 text-sm font-bold ${pending ? "text-amber-900 dark:text-amber-200" : kindStyle[item.kind].title}`}>
+          <span aria-hidden="true">{kindStyle[item.kind].icon} </span>{item.label}
+        </p>
+        <p className={`shrink-0 tabular-nums ${pending ? "text-base font-bold text-amber-900 dark:text-amber-200" : "text-xl font-black text-gray-900 dark:text-white"}`}>
+          {fmtYen(item.amount)}
+          {item.approximate && <span className="block text-right text-[11px] font-normal">概算</span>}
+        </p>
       </div>
-      <ul className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-800 dark:border-gray-800">
-        <li className={`flex items-start justify-between gap-3 border-l-4 px-4 py-3 ${kindStyle.childcare.stripe}`}>
-          <p className={`min-w-0 flex-1 text-sm font-bold ${kindStyle.childcare.title}`}>
-            <span aria-hidden="true">{kindStyle.childcare.icon} </span>{kindStyle.childcare.name}
-          </p>
-          <p className="shrink-0 text-xl font-black tabular-nums text-gray-900 dark:text-white">{fmtYen(batch.childcareAmount)}</p>
-        </li>
-        {batch.supportAmount > 0 && (
-          <li className={`flex items-start justify-between gap-3 border-l-4 px-4 py-3 ${kindStyle.support.stripe}`}>
-            <div className="min-w-0 flex-1">
-              <p className={`text-sm font-bold ${kindStyle.support.title}`}>
-                <span aria-hidden="true">{kindStyle.support.icon} </span>{kindStyle.support.name}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">対象 {batch.supportDays}日分</p>
-            </div>
-            <p className="shrink-0 text-xl font-black tabular-nums text-gray-900 dark:text-white">{fmtYen(batch.supportAmount)}</p>
-          </li>
+      <dl className={`mt-1 space-y-0.5 text-xs leading-relaxed ${noteClass}`}>
+        {item.period && (
+          <DlRow label="対象期間">{fmtJaRange(item.period.start, item.period.end)}（{item.period.days}日）</DlRow>
         )}
-      </ul>
-      <div className="flex items-baseline justify-between gap-3 bg-gray-50 px-4 py-3 dark:bg-gray-800">
-        <p className="text-sm font-bold text-gray-700 dark:text-gray-300">第{batch.number}回の合計</p>
-        <p className="break-words text-2xl font-black tabular-nums text-gray-900 dark:text-white">{fmtYen(batch.total)}</p>
-      </div>
-      <p className="px-4 pt-3 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
-        申請時期の目安：{fmtJaDate(batch.earliestApply)}以降
-        {isFirst && batch.firstApplicationDeadline
-          ? `（初回の申請期限は原則${fmtJaDate(batch.firstApplicationDeadline)}）`
-          : "（ハローワークが指定する申請期間に従います）"}
-      </p>
-      <details className="px-4 pb-3 pt-2">
-        <summary className="cursor-pointer select-none text-xs font-medium text-gray-500 dark:text-gray-400">支給単位期間の内訳</summary>
-        <ul className="mt-2 space-y-2">
-          {batch.periods.map(period => (
-            <li key={period.index} className="flex items-start justify-between gap-3 text-xs">
-              <div className="min-w-0 flex-1">
-                <p className="text-gray-800 dark:text-gray-200">
-                  期間{period.index}：{fmtMD(period.start)}〜{fmtMD(period.end)}
-                </p>
-                <p className="text-gray-500 dark:text-gray-400">
-                  {period.payDays}日分{period.payDays !== period.calendarDays ? `（暦${period.calendarDays}日）` : ""}・{periodRateText(period.days67, period.days50)}
-                </p>
-              </div>
-              <p className="shrink-0 font-bold tabular-nums text-gray-900 dark:text-white">{fmtYen(period.benefit)}</p>
+        <DlRow label="申請可能">{fmtJaDate(item.applyFrom)}以降</DlRow>
+        <DlRow label="受取見込み">
+          {item.payMonth ? (
+            <>
+              {monthLabel}ごろ（{basisLabel(item)}）
+              {item.monthMayVary ? "・前後の月になる可能性あり" : ""}
+            </>
+          ) : (
+            <>未確定（{item.unfixedReason}）</>
+          )}
+        </DlRow>
+        <DlRow label="振込時期">
+          {isMaternity
+            ? "未確定（実際の出産日、勤務先の申請手続き、健康保険の処理状況によって前後します）"
+            : "未確定（勤務先の申請時期や審査状況によって前後します）"}
+        </DlRow>
+      </dl>
+      {isMaternity && item.payMonth && item.basisKind === "default-assumption" && (
+        <p className={`mt-1 text-xs leading-relaxed ${noteClass}`}>
+          {item.id === "maternity-pre"
+            ? `産前分は出産日の翌日以降に申請し、審査・振込まで通常1〜2か月程度（${item.payDays}日）を想定した目安です。`
+            : `産後休業終了後に申請し、審査・振込まで通常1〜2か月程度（${item.payDays}日）を想定した目安です。`}
+        </p>
+      )}
+      {item.kind === "childcare" && (
+        <p className={`mt-1 text-xs leading-relaxed ${noteClass}`}>
+          原則2か月ごと（{item.periods?.length ?? 0}つの支給単位期間）の申請です。
+          {item.firstApplicationDeadline
+            ? `初回の申請期限は原則${fmtJaDate(item.firstApplicationDeadline)}です。`
+            : "ハローワークが指定する申請期間に従います。"}
+        </p>
+      )}
+      {item.kind === "support" && (
+        <p className={`mt-1 text-xs leading-relaxed ${noteClass}`}>
+          育児休業給付金と同時に申請します（賃金日額×13%・最大28日分・この回の対象{item.supportDays}日）。
+        </p>
+      )}
+      {isMaternity && item.milestones && (
+        <details className="mt-1">
+          <summary className={`cursor-pointer select-none text-xs font-medium ${noteClass}`}>休業の流れと日額</summary>
+          <ol className={`mt-1 space-y-0.5 text-xs ${noteClass}`}>
+            <li>産前休業開始：{fmtJaDate(item.milestones.leaveStart)}</li>
+            <li>{item.milestones.birthIsExpected ? "出産予定日（出産日が未入力のため）" : "出産日"}：{fmtJaDate(item.milestones.birthDate)}（産前に含まれます）</li>
+            <li>
+              産後休業終了：{fmtJaDate(item.milestones.leaveEnd)}
+              {item.milestones.leaveEnd === statutoryEnd ? "（出産日の翌日から56日目まで）" : ""}
             </li>
-          ))}
-        </ul>
-      </details>
+            {item.dailyBenefit !== undefined && <li>日額：{fmtYen(item.dailyBenefit)}</li>}
+          </ol>
+        </details>
+      )}
+      {item.kind === "childcare" && item.periods && (
+        <details className="mt-1">
+          <summary className={`cursor-pointer select-none text-xs font-medium ${noteClass}`}>支給単位期間の内訳</summary>
+          <ul className="mt-2 space-y-2">
+            {item.periods.map(period => (
+              <li key={period.index} className="flex items-start justify-between gap-3 text-xs">
+                <div className="min-w-0 flex-1">
+                  <p className="text-gray-800 dark:text-gray-200">期間{period.index}：{fmtMD(period.start)}〜{fmtMD(period.end)}</p>
+                  <p className="text-gray-500 dark:text-gray-400">
+                    {period.payDays}日分{period.payDays !== period.calendarDays ? `（暦${period.calendarDays}日）` : ""}・{periodRateText(period.days67, period.days50)}
+                  </p>
+                </div>
+                <p className="shrink-0 font-bold tabular-nums text-gray-900 dark:text-white">{fmtYen(period.benefit)}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </li>
   );
 }
 
-type TimelineStep = {
-  key: string;
-  label: string;
-  date: string;
-  notes?: string[];
-  tone: "milestone" | "apply" | "pay";
-};
-
-type MaternityMode = "lump" | "split";
-
-function buildMaternitySteps(
-  timeline: MaternityTimeline,
-  mode: MaternityMode,
-  leaveStartNote: string,
-  endsAtStatutory: boolean,
-): TimelineStep[] {
-  const partNotes = (part: { start: string; end: string; days: number; amount: number }, approximate: boolean) => [
-    `対象期間：${fmtJaRange(part.start, part.end)}（${part.days}日）`,
-    `支給見込額：${fmtYen(part.amount)}${approximate ? "（日数に応じた概算の按分）" : ""}`,
-  ];
-  const steps: TimelineStep[] = [
-    { key: "start", label: "産前休業開始", date: fmtJaDate(timeline.leaveStart), notes: [leaveStartNote], tone: "milestone" },
-    {
-      key: "birth",
-      label: timeline.birthIsExpected ? "出産予定日（実際の出産日が未入力のため）" : "出産日",
-      date: fmtJaDate(timeline.birthDate),
-      notes: ["出産日は産前の期間に含まれます。", ...(timeline.birthIsExpected ? ["実際の出産日が決まると、日付が変わります。"] : [])],
-      tone: "milestone",
-    },
-  ];
-  if (mode === "split" && timeline.prenatal) {
-    steps.push({
-      key: "apply-pre",
-      label: "申請可能（産前分）",
-      date: `${fmtJaDate(timeline.prenatal.earliestApply)}以降`,
-      notes: [...partNotes(timeline.prenatal, timeline.splitIsApproximate), "産前の期間が終わった後に申請できます。"],
-      tone: "apply",
-    });
-  }
-  steps.push({
-    key: "end",
-    label: "産後休業終了",
-    date: fmtJaDate(timeline.leaveEnd),
-    notes: endsAtStatutory ? ["出産日の翌日から56日目まで"] : undefined,
-    tone: "milestone",
-  });
-  if (mode === "lump") {
-    steps.push({
-      key: "apply-lump",
-      label: "申請可能（まとめて申請）",
-      date: `${fmtJaDate(timeline.lump.earliestApply)}以降`,
-      notes: [...partNotes(timeline.lump, false), "産前・産後の期間がすべて終わった後に、1回で申請します。"],
-      tone: "apply",
-    });
-  } else if (timeline.postnatal) {
-    steps.push({
-      key: "apply-post",
-      label: "申請可能（産後分）",
-      date: `${fmtJaDate(timeline.postnatal.earliestApply)}以降`,
-      notes: [...partNotes(timeline.postnatal, timeline.splitIsApproximate), "産後休業が終わった後に申請できます。"],
-      tone: "apply",
-    });
-  }
-  steps.push({
-    key: "pay",
-    label: "支給",
-    date: "申請・審査のあとに振込",
-    notes: [
-      "振込日は確定できません。加入先の健康保険の審査や、勤務先の手続きによって変わります。",
-      "協会けんぽでは、審査の結果お支払い可能な場合、受付日から10営業日以内に支払うとされています（健康保険組合・共済は異なる場合があります）。",
-    ],
-    tone: "pay",
-  });
-  return steps;
-}
-
-function MaternityTimelineView({ steps }: { steps: TimelineStep[] }) {
-  const dot: Record<TimelineStep["tone"], string> = {
-    milestone: "border-purple-500 bg-white dark:bg-gray-900",
-    apply: "border-purple-500 bg-purple-500",
-    pay: "border-gray-400 bg-gray-300 dark:border-gray-500 dark:bg-gray-600",
-  };
-  return (
-    <ol className="relative ml-2 border-l-2 border-purple-300 dark:border-purple-700">
-      {steps.map(step => (
-        <li key={step.key} className="relative pb-5 pl-6 last:pb-0">
-          <span aria-hidden="true" className={`absolute -left-[9px] top-1 h-4 w-4 rounded-full border-2 ${dot[step.tone]}`} />
-          <div className={step.tone === "apply" ? "rounded-xl border border-purple-200 bg-white p-3 dark:border-purple-800 dark:bg-gray-900" : ""}>
-            <p className={`text-xs font-bold ${kindStyle.maternity.title}`}>{step.label}</p>
-            <p className="break-words text-base font-black text-gray-900 dark:text-white">{step.date}</p>
-            {step.notes?.map(note => (
-              <p key={note} className="mt-0.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">{note}</p>
-            ))}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function basisLabel(item: CalendarItem, payDays: number | null) {
-  if (item.basisKind === "official-limit") return "協会けんぽの案内にもとづく目安";
-  if (item.basisKind === "default-assumption") {
-    return payDays !== null ? `申請から振込まで${payDays}日と仮定した目安` : "標準条件の仮定";
-  }
-  if (item.basisKind === "user-setting") {
-    return payDays !== null ? `設定した「申請から振込まで${payDays}日」による目安` : "設定した日数による目安";
-  }
-  return "目安";
-}
-
-function ReceiptCalendarView({ calendar, payDays }: { calendar: ReceiptCalendar; payDays: number | null }) {
+function ScheduleView({ calendar, statutoryEnd }: { calendar: ReceiptCalendar; statutoryEnd: string }) {
   return (
     <ol className="space-y-3">
       {calendar.months.map(month => {
@@ -609,10 +554,11 @@ function ReceiptCalendarView({ calendar, payDays }: { calendar: ReceiptCalendar;
             </li>
           );
         }
+        const monthLabel = `${month.year}年${month.month}月`;
         return (
           <li key={month.key} className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-900">
             <div className="px-4 pb-3 pt-4">
-              <h4 className="text-xl font-black text-gray-900 dark:text-white">{month.year}年{month.month}月</h4>
+              <h4 className="text-xl font-black text-gray-900 dark:text-white">{monthLabel}</h4>
               {month.assigned.length > 0 ? (
                 <>
                   <p className="mt-1 break-words text-3xl font-black tabular-nums text-gray-900 dark:text-white">{fmtYen(month.total)}</p>
@@ -625,54 +571,14 @@ function ReceiptCalendarView({ calendar, payDays }: { calendar: ReceiptCalendar;
             {month.assigned.length > 0 && (
               <ul className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-800 dark:border-gray-800">
                 {month.assigned.map(item => (
-                  <li key={item.id} className={`flex items-start justify-between gap-3 border-l-4 px-4 py-3 ${kindStyle[item.kind].stripe}`}>
-                    <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-bold ${kindStyle[item.kind].title}`}>
-                        <span aria-hidden="true">{kindStyle[item.kind].icon} </span>{item.label}
-                      </p>
-                      <dl className="mt-1 space-y-0.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
-                        <div className="flex gap-2">
-                          <dt className="w-16 shrink-0 font-bold">申請可能</dt>
-                          <dd className="min-w-0">{fmtJaDate(item.applyFrom)}以降</dd>
-                        </div>
-                        <div className="flex gap-2">
-                          <dt className="w-16 shrink-0 font-bold">受取見込み</dt>
-                          <dd className="min-w-0">
-                            {month.year}年{month.month}月ごろ（{basisLabel(item, payDays)}）
-                            {item.monthMayVary ? "・前後の月になる可能性あり" : ""}
-                            {item.approximate ? "・金額は概算" : ""}
-                          </dd>
-                        </div>
-                        <div className="flex gap-2">
-                          <dt className="w-16 shrink-0 font-bold">振込時期</dt>
-                          <dd className="min-w-0">
-                            {item.kind === "maternity"
-                              ? "未確定（申請・審査後に決まります）"
-                              : "未確定（勤務先の申請時期や審査状況によって前後します）"}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-                    <p className="shrink-0 text-xl font-black tabular-nums text-gray-900 dark:text-white">{fmtYen(item.amount)}</p>
-                  </li>
+                  <ScheduleRow key={item.id} item={item} monthLabel={monthLabel} pending={false} statutoryEnd={statutoryEnd} />
                 ))}
               </ul>
             )}
             {month.pending.length > 0 && (
               <ul className="divide-y divide-amber-100 border-t border-amber-200 bg-amber-50 dark:divide-amber-900 dark:border-amber-900 dark:bg-amber-900/10">
                 {month.pending.map(item => (
-                  <li key={item.id} className="px-4 py-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-amber-900 dark:text-amber-200">
-                          <span aria-hidden="true">{kindStyle[item.kind].icon} </span>{item.label}
-                        </p>
-                        <p className="text-xs text-amber-800 dark:text-amber-300">申請可能：{fmtJaDate(item.applyFrom)}以降</p>
-                        <p className="text-xs text-amber-800 dark:text-amber-300">受取時期：未確定（申請・審査後）</p>
-                      </div>
-                      <p className="shrink-0 text-base font-bold tabular-nums text-amber-900 dark:text-amber-200">{fmtYen(item.amount)}</p>
-                    </div>
-                  </li>
+                  <ScheduleRow key={item.id} item={item} monthLabel={monthLabel} pending statutoryEnd={statutoryEnd} />
                 ))}
               </ul>
             )}
@@ -681,6 +587,66 @@ function ReceiptCalendarView({ calendar, payDays }: { calendar: ReceiptCalendar;
       })}
     </ol>
   );
+}
+
+function PayDaysField({
+  label,
+  text,
+  onText,
+  isDefault,
+  onReset,
+  defaultDays,
+  error,
+  help,
+  placeholder,
+}: {
+  label: string;
+  text: string;
+  onText: (value: string) => void;
+  isDefault: boolean;
+  onReset: () => void;
+  defaultDays: number;
+  error: string | null;
+  help: string;
+  placeholder: string;
+}) {
+  return (
+    <label className="mb-4 block">
+      <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">{label}</span>
+      <span className="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          inputMode="numeric"
+          value={text}
+          onChange={event => onText(event.target.value)}
+          placeholder={placeholder}
+          className="w-28 rounded-xl border border-gray-200 bg-white px-3 py-2 text-base text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+        />
+        <span className="text-sm text-gray-500">日</span>
+        {!isDefault && (
+          <button
+            type="button"
+            onClick={onReset}
+            className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-bold text-gray-700 dark:border-gray-600 dark:text-gray-300"
+          >
+            初期値（{defaultDays}日）に戻す
+          </button>
+        )}
+      </span>
+      {error && <span role="alert" className="mt-1 block text-xs text-red-600 dark:text-red-400">{error}</span>}
+      <span className="mt-1 block text-xs leading-relaxed text-gray-500 dark:text-gray-400">{help}</span>
+    </label>
+  );
+}
+
+/** 申請から振込までの日数（0〜120の整数）。空欄は「根拠なし」として null */
+function parsePayDays(text: string): { days: number | null; error: string | null } {
+  const trimmed = text.trim();
+  if (trimmed === "") return { days: null, error: null };
+  if (!/^\d{1,3}$/.test(trimmed) || Number(trimmed) > 120) {
+    return { days: null, error: "0〜120の整数で入力してください。入力が正しくない間は、受取時期を未確定として扱います。" };
+  }
+  return { days: Number(trimmed), error: null };
 }
 
 /* ------------------------------------------------------------------ */
@@ -700,9 +666,10 @@ function IkukyuPage() {
   const [specials, setSpecials] = useState<SpecialCircumstances>({ ...NO_SPECIAL_CIRCUMSTANCES });
   const [specialOpen, setSpecialOpen] = useState(false);
   const spouseRef = useRef<HTMLDivElement>(null);
-  const [insurer, setInsurer] = useState<Insurer>("kyokai");
   const [payDaysText, setPayDaysText] = useState(String(DEFAULT_CHILDCARE_PAY_DAYS));
   const [payDaysIsDefault, setPayDaysIsDefault] = useState(true);
+  const [maternityDaysText, setMaternityDaysText] = useState(String(DEFAULT_MATERNITY_PAY_DAYS));
+  const [maternityDaysIsDefault, setMaternityDaysIsDefault] = useState(true);
   const resultRef = useRef<HTMLDivElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const set = <K extends keyof IkukyuInputs>(key: K, value: IkukyuInputs[K]) =>
@@ -785,29 +752,17 @@ function IkukyuPage() {
     () => buildMaternityTimeline(result, calcInputs.salaryPaidDays),
     [result, calcInputs.salaryPaidDays],
   );
-  const payDaysParsed = useMemo(() => {
-    const text = payDaysText.trim();
-    if (text === "") return { days: null as number | null, error: null as string | null };
-    if (!/^\d{1,3}$/.test(text) || Number(text) > 120) {
-      return { days: null, error: "0〜120の整数で入力してください。入力が正しくない間は、受取時期を未確定として扱います。" };
-    }
-    return { days: Number(text), error: null };
-  }, [payDaysText]);
+  const payDaysParsed = useMemo(() => parsePayDays(payDaysText), [payDaysText]);
+  const maternityDaysParsed = useMemo(() => parsePayDays(maternityDaysText), [maternityDaysText]);
   const calendar = useMemo(
     () => buildReceiptCalendar(result, schedule?.batches ?? [], maternityTimeline, maternityMode, {
-      insurer,
+      maternityPayDays: maternityDaysParsed.days,
+      maternityPayDaysIsDefault: maternityDaysIsDefault,
       childcarePayDays: payDaysParsed.days,
       childcarePayDaysIsDefault: payDaysIsDefault,
     }),
-    [result, schedule, maternityTimeline, maternityMode, insurer, payDaysParsed.days, payDaysIsDefault],
+    [result, schedule, maternityTimeline, maternityMode, maternityDaysParsed.days, maternityDaysIsDefault, payDaysParsed.days, payDaysIsDefault],
   );
-  const maternityLeaveStartNote = result.maternityLeaveStartAssumed
-    ? "産休の開始日が未入力のため、予定日を基準にした産前休業の開始日と仮定しています。"
-    : inputs.maternityLeaveStartDate
-      ? "入力した産休の開始日です。"
-      : `産前期間の最初の日（出産日以前${inputs.multiplePregnancy ? 98 : 42}日）です。`;
-
-
   // 出生後休業支援給付金の「対象外」理由（getSupportEligibility の判定順に合わせた表示用）
   const supportIneligibleReason = result.childcareLeaveDays <= 0
     ? "育休を取得しない入力のため対象外です。"
@@ -848,10 +803,11 @@ function IkukyuPage() {
       <div className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-xl font-black leading-snug text-gray-900 dark:text-white">
-            産休・育休でもらえるお金の計算シミュレーター
+            育児休業給付金シミュレーター
+            <span className="block text-brand-500">出産手当金・育休手当を計算</span>
           </h1>
           <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            出産予定日や実際の出産日、休業前の給与（月額）などから、産休中の出産手当金、育休中の育児休業給付金、出生後休業支援給付金を概算します。給付金ごとの金額と月別の受取見込み、申請時期・受取時期の目安を確認できます。
+            標準報酬月額と休業前の賃金、出産予定日・育休期間から、出産手当金、育児休業給付金、出生後休業支援給付金を概算します。
           </p>
         </header>
 
@@ -1214,9 +1170,10 @@ function IkukyuPage() {
             </p>
           </div>
 
-          {/* 2. 月別受取見込みカレンダー */}
+          {/* 2. 受取スケジュール（統合：月別・時系列） */}
           <div className="mt-6 rounded-2xl border-2 border-purple-300 bg-white p-4 dark:border-purple-700 dark:bg-gray-900">
-            <h3 className="text-lg font-black text-gray-900 dark:text-white">月別受取見込み</h3>
+            <h3 className="text-lg font-black text-gray-900 dark:text-white">受取スケジュール</h3>
+            <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">何月ごろに、何の給付金を、いくら受け取れる見込みか（月別・時系列）</p>
             <ul className="mt-2 space-y-1 text-xs leading-relaxed text-gray-700 dark:text-gray-300">
               <li><span className="font-bold">① 申請可能</span>：制度上、申請できるようになる時期です（公式の条件にもとづく目安）。</li>
               <li><span className="font-bold">② 受取見込み月</span>：標準的な条件を仮定した目安です。公式の保証ではありません。</li>
@@ -1227,25 +1184,31 @@ function IkukyuPage() {
               <ul className="mt-1 list-disc space-y-1 pl-4">
                 <li>申請できる日に、勤務先がすぐ申請したと仮定します。</li>
                 <li>
+                  出産手当金：
+                  {maternityDaysParsed.days !== null
+                    ? `申請から振込まで${maternityDaysParsed.days}日と仮定（${maternityDaysIsDefault ? "初期値" : "設定した値"}）。`
+                    : "申請から振込までの日数が未設定のため、受取月は未確定にしています。"}
+                </li>
+                <li>
                   育児休業給付金・出生後休業支援給付金：
                   {payDaysParsed.days !== null
                     ? `申請から振込まで${payDaysParsed.days}日と仮定（${payDaysIsDefault ? "初期値" : "設定した値"}）。`
                     : "申請から振込までの日数が未設定のため、受取月は未確定にしています。"}
                 </li>
-                <li>
-                  出産手当金：
-                  {insurer === "kyokai"
-                    ? "協会けんぽの案内（審査後、受付日から10営業日以内に支払い）にもとづきます。月をまたぐ場合は未確定にします。"
-                    : "協会けんぽ以外のため、処理期間が分からず、受取月は未確定にしています。"}
-                </li>
               </ul>
+              {maternityDaysIsDefault && maternityDaysParsed.days !== null && (
+                <p className="mt-2 text-gray-600 dark:text-gray-400">
+                  出産手当金の{maternityDaysParsed.days}日の根拠：協会けんぽは、不備がなければ受付から10営業日以内に支払うとしています。一方、勤務先の手続きや書類の不備、保険者によって、申請から振込まで1〜2か月程度かかることがあると民間の解説で言われるため、その中間を初期値にしています。公式の保証ではありません。
+                </p>
+              )}
               {payDaysIsDefault && payDaysParsed.days !== null && (
                 <p className="mt-2 text-gray-600 dark:text-gray-400">
-                  {payDaysParsed.days}日の根拠：公式に示されているのは、支給決定から振込まで概ね1週間程度という点だけです。申請から支給決定までは、民間の解説で2〜4週間とされることが多く、合わせた中間の値を初期値にしています。公式の保証ではありません。
+                  育児休業給付金の{payDaysParsed.days}日の根拠：公式に示されているのは、支給決定から振込まで概ね1週間程度という点だけです。申請から支給決定までは、民間の解説で2〜4週間とされることが多く、合わせた中間の値を初期値にしています。公式の保証ではありません。
                 </p>
               )}
               <p className="mt-2 text-gray-600 dark:text-gray-400">変更は、下の「受取時期の設定」でできます。</p>
             </div>
+
             <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-xl bg-green-50 p-2 dark:bg-green-900/20">
                 <dt className="text-[11px] text-green-900 dark:text-green-200">受取見込み月を仮定できる分</dt>
@@ -1261,6 +1224,7 @@ function IkukyuPage() {
                 <dd className="text-[10px] text-gray-600 dark:text-gray-400">受取時期が未確定の分を含みます</dd>
               </div>
             </dl>
+
             {maternityTimeline && (
               <div className="mt-3">
                 <p className="mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">出産手当金の申請方法</p>
@@ -1268,84 +1232,133 @@ function IkukyuPage() {
                   <ChoiceButton<MaternityMode> value="lump" selected={maternityMode} label="まとめて申請" onChange={setMaternityMode} />
                   <ChoiceButton<MaternityMode> value="split" selected={maternityMode} label="分けて申請" onChange={setMaternityMode} />
                 </div>
+                <p className="mt-1 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                  {maternityMode === "lump"
+                    ? "産前・産後の全期間が終わってから、1回で申請する場合です。"
+                    : "産前分は出産日の翌日以降、産後分は産後休業が終わった後に申請します。分けて申請しても、勤務先（事業主）の証明は申請のたびに必要です。"}
+                </p>
               </div>
             )}
+
+            {/* 対象外・未確定の給付 */}
+            <div className="mt-3 space-y-2">
+              {!inputs.healthInsured && (
+                <p className="rounded-xl bg-gray-50 p-3 text-xs leading-relaxed text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                  出産手当金：健康保険の被保険者本人ではない入力のため、対象外として計算しています。
+                </p>
+              )}
+              {inputs.healthInsured && !maternityTimeline && (
+                <p className="rounded-xl bg-gray-50 p-3 text-xs leading-relaxed text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                  出産手当金：対象となる産休の日数がありません。日付を確認してください。
+                </p>
+              )}
+              {result.maternityLeaveStartAssumed && inputs.healthInsured && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                  <p>出産手当金の金額は概算です。出産日が予定日より早く、産休の開始日が未入力のため、予定日を基準にした産前休業の開始日（{fmtJaDate(result.maternityEffectiveStart)}）から休んだと仮定しています。合計額は確定していません。</p>
+                  <button
+                    type="button"
+                    onClick={openDetails}
+                    className="mt-2 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-white"
+                  >
+                    詳細設定で産休の開始日を入力する
+                  </button>
+                </div>
+              )}
+              {result.periodIssue ? (
+                <p className="rounded-xl bg-gray-50 p-3 text-xs leading-relaxed text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                  期間の確認が必要なため、育児休業給付金と出生後休業支援給付金はスケジュールに含めていません。
+                </p>
+              ) : schedule && schedule.batches.length === 0 ? (
+                <p className="rounded-xl bg-gray-50 p-3 text-xs leading-relaxed text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                  育休を取得しない入力のため、育児休業給付金はありません。
+                </p>
+              ) : null}
+              {schedule === null && !result.periodIssue && (
+                <p className="rounded-xl bg-gray-50 p-3 text-xs leading-relaxed text-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                  育児休業給付金のスケジュールを作成できませんでした。入力内容を確認してください。
+                </p>
+              )}
+              {result.supportEligibility === "ineligible" && !result.periodIssue && (
+                <p className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-xs leading-relaxed text-orange-900 dark:border-orange-800 dark:bg-orange-900/20 dark:text-orange-200">
+                  {kindStyle.support.name}：{supportIneligibleReason}
+                </p>
+              )}
+              {result.supportEligibility === "unknown" && !result.periodIssue && (
+                <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-xs leading-relaxed text-orange-900 dark:border-orange-800 dark:bg-orange-900/20 dark:text-orange-200">
+                  <p>
+                    {kindStyle.support.name}は、{!actualProvided ? "実際の出産日が未入力のため" : "配偶者の要件が未確定のため"}、金額に含めていません。
+                    対象になる場合は、第1回の金額に加わります（対象期間の目安：{fmtJaDate(result.supportPeriodStart)}〜{fmtJaDate(result.supportPeriodEnd)}）。
+                  </p>
+                  {actualProvided && (
+                    <button
+                      type="button"
+                      onClick={scrollToSpouse}
+                      className="mt-2 rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold text-white"
+                    >
+                      配偶者の条件を入力する
+                    </button>
+                  )}
+                </div>
+              )}
+              {firstBatch?.firstApplicationDeadline && (
+                <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+                  育児休業給付金の初回は、育休開始から2か月が過ぎた{fmtJaDate(firstBatch.earliestApply)}以降に申請でき、期限は原則{fmtJaDate(firstBatch.firstApplicationDeadline)}です。2回目以降は、ハローワークが指定する申請期間に従います。
+                </p>
+              )}
+            </div>
+
             <div className="mt-4">
               {calendar.months.length > 0 ? (
-                <ReceiptCalendarView calendar={calendar} payDays={payDaysParsed.days} />
+                <ScheduleView calendar={calendar} statutoryEnd={result.maternityPeriodEnd} />
               ) : (
                 <p className="rounded-xl border border-gray-200 p-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-400">
                   表示できる給付金がありません。入力内容を確認してください。
                 </p>
               )}
             </div>
+
             <details className="mt-4 rounded-xl border border-gray-200 dark:border-gray-700">
               <summary className="cursor-pointer select-none px-3 py-2.5 text-xs font-medium text-gray-700 dark:text-gray-300">
                 受取時期の設定（任意）
               </summary>
               <div className="border-t border-gray-100 px-3 pb-3 pt-3 dark:border-gray-800">
-                <fieldset className="mb-4">
-                  <legend className="mb-2 text-xs font-medium text-gray-700 dark:text-gray-300">加入している健康保険</legend>
-                  <div className="flex gap-2">
-                    <ChoiceButton<Insurer> value="kyokai" selected={insurer} label="協会けんぽ" onChange={setInsurer} />
-                    <ChoiceButton<Insurer> value="other" selected={insurer} label="健保組合・共済など" onChange={setInsurer} />
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-                    協会けんぽは、審査の結果お支払い可能なら、受付日から10営業日以内に支払うとしています。それ以外は処理期間が分からないため、出産手当金の受取時期を未確定にします。
-                  </p>
-                </fieldset>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">育児休業給付金・出生後休業支援給付金：申請から振込までの日数</span>
-                  <span className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={payDaysText}
-                      onChange={event => {
-                        setPayDaysText(event.target.value);
-                        setPayDaysIsDefault(false);
-                      }}
-                      placeholder="未入力"
-                      className="w-28 rounded-xl border border-gray-200 bg-white px-3 py-2 text-base text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                    />
-                    <span className="text-sm text-gray-500">日</span>
-                    {!payDaysIsDefault && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPayDaysText(String(DEFAULT_CHILDCARE_PAY_DAYS));
-                          setPayDaysIsDefault(true);
-                        }}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-bold text-gray-700 dark:border-gray-600 dark:text-gray-300"
-                      >
-                        初期値（{DEFAULT_CHILDCARE_PAY_DAYS}日）に戻す
-                      </button>
-                    )}
-                  </span>
-                  {payDaysParsed.error && <span role="alert" className="mt-1 block text-xs text-red-600 dark:text-red-400">{payDaysParsed.error}</span>}
-                  <span className="mt-1 block text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-                    公式に保証された日数ではありません。初期値は標準的な仮定です。勤務先やハローワークで確認した日数があれば入力してください。空欄にすると、根拠がないものとして受取月を割り当てず、未確定にします。
-                  </span>
-                </label>
+                <PayDaysField
+                  label="出産手当金：申請から振込までの日数"
+                  text={maternityDaysText}
+                  onText={value => {
+                    setMaternityDaysText(value);
+                    setMaternityDaysIsDefault(false);
+                  }}
+                  isDefault={maternityDaysIsDefault}
+                  onReset={() => {
+                    setMaternityDaysText(String(DEFAULT_MATERNITY_PAY_DAYS));
+                    setMaternityDaysIsDefault(true);
+                  }}
+                  defaultDays={DEFAULT_MATERNITY_PAY_DAYS}
+                  error={maternityDaysParsed.error}
+                  placeholder="出産手当金"
+                  help="公式に保証された日数ではありません。初期値は標準的な仮定です。勤務先や健康保険で確認した日数があれば入力してください。空欄にすると、根拠がないものとして受取月を割り当てず、未確定にします。"
+                />
+                <PayDaysField
+                  label="育児休業給付金・出生後休業支援給付金：申請から振込までの日数"
+                  text={payDaysText}
+                  onText={value => {
+                    setPayDaysText(value);
+                    setPayDaysIsDefault(false);
+                  }}
+                  isDefault={payDaysIsDefault}
+                  onReset={() => {
+                    setPayDaysText(String(DEFAULT_CHILDCARE_PAY_DAYS));
+                    setPayDaysIsDefault(true);
+                  }}
+                  defaultDays={DEFAULT_CHILDCARE_PAY_DAYS}
+                  error={payDaysParsed.error}
+                  placeholder="育児休業給付金"
+                  help="公式に保証された日数ではありません。初期値は標準的な仮定です。勤務先やハローワークで確認した日数があれば入力してください。空欄にすると、根拠がないものとして受取月を割り当てず、未確定にします。"
+                />
               </div>
             </details>
           </div>
-
-          {/* 3. 未確定の受取見込み額 */}
-          {calendar.unfixedTotal > 0 && (
-            <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-              <p className="text-sm font-black">受取時期が未確定の金額：{fmtYen(calendar.unfixedTotal)}</p>
-              <p className="mt-1 text-xs leading-relaxed">月別の合計には入れていません。申請できる時期は分かりますが、振込時期は申請・審査後に決まります。</p>
-              <ul className="mt-2 space-y-1.5 text-xs">
-                {calendar.items.filter(item => item.payMonth === null).map(item => (
-                  <li key={item.id} className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0">{item.label}<span className="block text-[11px] opacity-80">申請可能：{fmtJaDate(item.applyFrom)}以降</span><span className="block text-[11px] opacity-80">{item.unfixedReason}</span></span>
-                    <span className="shrink-0 font-bold tabular-nums">{fmtYen(item.amount)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
 
           {/* 4. 給付金ごとの内訳 */}
           <div className="mt-6 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
@@ -1371,118 +1384,6 @@ function IkukyuPage() {
               </li>
             </ul>
             {schedule && <Timeline spans={schedule.spans} />}
-          </div>
-
-          {/* 2. 出産手当金 */}
-          <div className={`mt-6 rounded-2xl border p-4 ${kindStyle.maternity.tile}`}>
-            <h3 className={`flex flex-wrap items-center gap-2 text-sm font-black ${kindStyle.maternity.title}`}>
-              <span aria-hidden="true" className="text-lg">{kindStyle.maternity.icon}</span>
-              出産手当金（健康保険）
-              {result.maternityLeaveStartAssumed && inputs.healthInsured && (
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${kindStyle.maternity.chip}`}>概算</span>
-              )}
-            </h3>
-            {!inputs.healthInsured ? (
-              <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">健康保険の被保険者本人ではない入力のため、対象外として計算しています。</p>
-            ) : spans?.maternity ? (
-              <>
-                <p className="mt-1 break-words text-3xl font-black tabular-nums text-gray-900 dark:text-white">
-                  {result.maternityLeaveStartAssumed ? "約" : ""}{fmtYen(result.maternityBenefit)}
-                </p>
-                <p className="mt-2 text-sm font-medium text-gray-800 dark:text-gray-200">
-                  対象期間：{fmtJaRange(spans.maternity.start, spans.maternity.end)}（{spans.maternity.days}日）
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400">日額 {fmtYen(result.maternityDailyBenefit)}</p>
-                {result.maternityLeaveStartAssumed && (
-                  <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-                    <p>出産日が予定日より早く、産休の開始日が未入力です。予定日を基準にした産前休業の開始日（{fmtJaDate(result.maternityEffectiveStart)}）から休んだと仮定した概算で、合計額は確定していません。</p>
-                    <button
-                      type="button"
-                      onClick={openDetails}
-                      className="mt-2 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-white"
-                    >
-                      詳細設定で産休の開始日を入力する
-                    </button>
-                  </div>
-                )}
-
-                {maternityTimeline && (
-                  <div className="mt-5 border-t border-purple-200 pt-4 dark:border-purple-800">
-                    <h4 className="mb-2 text-sm font-black text-gray-900 dark:text-white">出産手当金の受給スケジュール</h4>
-                    <div className="mb-2 flex gap-2">
-                      <ChoiceButton<MaternityMode> value="lump" selected={maternityMode} label="まとめて申請" onChange={setMaternityMode} />
-                      <ChoiceButton<MaternityMode> value="split" selected={maternityMode} label="分けて申請" onChange={setMaternityMode} />
-                    </div>
-                    <p className="mb-4 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
-                      {maternityMode === "lump"
-                        ? "産前・産後の全期間が終わってから、1回で申請する場合です。"
-                        : "産前分と産後分に分けて申請する場合です。分けて申請しても、勤務先（事業主）の証明は申請のたびに必要です。"}
-                    </p>
-                    <MaternityTimelineView
-                      steps={buildMaternitySteps(
-                        maternityTimeline,
-                        maternityMode,
-                        maternityLeaveStartNote,
-                        maternityTimeline.leaveEnd === result.maternityPeriodEnd,
-                      )}
-                    />
-                    <p className="mt-4 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-                      申請できる日は、対象期間が終わった翌日からの目安です。実際の申請時期は、勤務先や加入先の健康保険の手続きによって異なります。育児休業給付金とは別の申請です。
-                    </p>
-                  </div>
-                )}
-              </>
-            ) : (
-              <p className="mt-2 text-sm text-gray-700 dark:text-gray-300">対象となる産休の日数がありません。日付を確認してください。</p>
-            )}
-          </div>
-
-          {/* 3. 育児休業給付金・出生後休業支援給付金の申請スケジュール */}
-          <div className="mt-8">
-            <h3 className="mb-1 text-base font-black text-gray-900 dark:text-white">育児休業給付金の申請スケジュール（2か月ごと）</h3>
-            <p className="mb-3 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-              育休開始日から1か月ごとの「支給単位期間」を、原則2か月分（2期間）ずつまとめて申請します。各回の金額は、支給単位期間ごとの計算結果を合計したものです。
-              {firstBatch?.firstApplicationDeadline
-                ? `初回は育休開始から2か月が過ぎた${fmtJaDate(firstBatch.earliestApply)}以降に申請でき、期限は原則${fmtJaDate(firstBatch.firstApplicationDeadline)}です。2回目以降は、ハローワークが指定する申請期間に従います。`
-                : ""}
-            </p>
-
-            {result.supportEligibility === "ineligible" && !result.periodIssue && (
-              <p className="mb-3 rounded-xl border border-orange-200 bg-orange-50 p-3 text-xs leading-relaxed text-orange-900 dark:border-orange-800 dark:bg-orange-900/20 dark:text-orange-200">
-                {kindStyle.support.name}：{supportIneligibleReason}
-              </p>
-            )}
-            {result.supportEligibility === "unknown" && !result.periodIssue && (
-              <div className="mb-3 rounded-xl border border-orange-200 bg-orange-50 p-3 text-xs leading-relaxed text-orange-900 dark:border-orange-800 dark:bg-orange-900/20 dark:text-orange-200">
-                <p>
-                  {kindStyle.support.name}は、{!actualProvided ? "実際の出産日が未入力のため" : "配偶者の要件が未確定のため"}、金額に含めていません。
-                  対象になる場合は、第1回の金額に加わります（対象期間の目安：{fmtJaDate(result.supportPeriodStart)}〜{fmtJaDate(result.supportPeriodEnd)}）。
-                </p>
-                {actualProvided && (
-                  <button
-                    type="button"
-                    onClick={scrollToSpouse}
-                    className="mt-2 rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold text-white"
-                  >
-                    配偶者の条件を入力する
-                  </button>
-                )}
-              </div>
-            )}
-
-            {schedule && schedule.batches.length > 0 ? (
-              <ol className="space-y-4">
-                {schedule.batches.map(batch => <BatchCard key={batch.number} batch={batch} />)}
-              </ol>
-            ) : (
-              <p className="rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
-                {result.periodIssue
-                  ? "期間の確認が必要なため、育児休業給付金の申請スケジュールは作成できません。入力内容を確認してください。"
-                  : schedule === null
-                    ? "申請スケジュールを作成できませんでした。入力内容を確認してください。"
-                    : "育休を取得しない入力のため、育児休業給付金はありません。"}
-              </p>
-            )}
           </div>
 
           {/* 4. 申請時期・振込時期に関する注意事項 */}
@@ -1604,18 +1505,6 @@ function IkukyuPage() {
           <SectionTitle color="purple">よくある質問</SectionTitle>
           <Card className="space-y-4 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
             <div>
-              <h3 className="font-bold text-gray-900 dark:text-white">産休中・育休中はいくらもらえますか？</h3>
-              <p>出産手当金は健康保険上の標準報酬月額や支給対象日数、休業中の給与などで変わります。育児休業給付金は休業開始前の賃金や支給対象日数などで変わります。このシミュレーターでは入力条件に応じた各給付金の概算額と月別受取見込みを表示します。詳しい算式は上の「計算方法・対象条件」をご確認ください。</p>
-            </div>
-            <div>
-              <h3 className="font-bold text-gray-900 dark:text-white">出産手当金と育児休業給付金は何が違いますか？</h3>
-              <p>出産手当金は健康保険の給付で、育児休業給付金は雇用保険の給付です。対象となる休業期間や受給要件が異なります。それぞれの計算方法と対象条件は上の説明をご確認ください。</p>
-            </div>
-            <div>
-              <h3 className="font-bold text-gray-900 dark:text-white">給付金はいつ振り込まれますか？</h3>
-              <p>結果に表示される月別受取見込みや申請時期は目安です。実際の振込時期は申請や審査の状況、勤務先・加入先の手続きによって異なるため、具体的な時期は勤務先や加入先にご確認ください。</p>
-            </div>
-            <div>
               <h3 className="font-bold text-gray-900 dark:text-white">育児休業給付金は誰が受給できますか？</h3>
               <p>雇用保険の被保険者が育児休業を取得し、休業開始前2年間に賃金支払基礎日数11日以上（または就業時間80時間以上）の月が12か月以上あるなどの要件を満たす場合が対象です。個人事業主は雇用保険の対象外です。</p>
             </div>
@@ -1625,7 +1514,7 @@ function IkukyuPage() {
             </div>
             <div>
               <h3 className="font-bold text-gray-900 dark:text-white">傷病手当金も計算できますか？</h3>
-              <p>傷病手当金はこのシミュレーターの計算対象外です。受給の可否や出産手当金との関係は、加入先の健康保険にご確認ください。</p>
+              <p>傷病手当金は対象外です。出産手当金と傷病手当金は同時に満額受け取れず、支給額による調整があります。加入先の健康保険に確認してください。</p>
             </div>
           </Card>
         </section>
