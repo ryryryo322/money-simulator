@@ -18,10 +18,25 @@ import FreelanceCrossLink from "@/components/FreelanceCrossLink";
 import SimulatorGrid from "@/components/SimulatorGrid";
 
 import { useIncomeSimulator } from "@/hooks/useIncomeSimulator";
-import { KOKUHO_RATES, KOKUHO_MANUAL_DEFAULT } from "@/constants/kokuhoRates";
+import { KOKUHO_RATES } from "@/constants/kokuhoRates";
+import { findMunicipalityByName, MUNICIPALITIES } from "@/constants/municipalities";
 import { useSimulatorStore } from "@/store/simulatorStore";
 import type { EmployeeInputs, FreelanceInputs, CalcStep } from "@/types/income";
 import type { BlueReturnType } from "@/constants/tax2026";
+
+const KOKUHO_CITY_OPTIONS = [
+  ...MUNICIPALITIES.map(municipality => ({
+    value: municipality.municipalityCode === "tokyo23"
+      ? "東京都（23区）"
+      : municipality.municipalityCode === "osaka"
+        ? "大阪市"
+        : municipality.cityName,
+    label: municipality.cityName,
+  })),
+  ...KOKUHO_RATES
+    .filter(rate => findMunicipalityByName(rate.city)?.fiscalYear !== 2026)
+    .map(rate => ({ value: rate.city, label: `${rate.city}（2024年度旧料率）` })),
+];
 
 // ── トグルボタン ─────────────────────────────
 
@@ -182,6 +197,11 @@ export default function Income() {
               >
                 {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}人</option>)}
               </select>
+              {frlInp.members > 1 && (
+                <p className="text-xs text-amber-500 mt-1">
+                  ⚠️ 加入者ごとの年齢・所得は個別入力できません。加入者全員を入力した年齢として計算し、代表者以外の加入者の所得は0円として扱います。
+                </p>
+              )}
             </div>
 
             {/* 自治体選択 */}
@@ -194,27 +214,20 @@ export default function Income() {
                 onChange={e => setFrl("kokuhoCity", e.target.value)}
                 className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
-                {KOKUHO_RATES.map(r => <option key={r.city} value={r.city}>{r.city}</option>)}
+                {KOKUHO_CITY_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
                 <option value="manual">その他（手動入力）</option>
               </select>
-              {(() => {
-                const selected = KOKUHO_RATES.find(r => r.city === frlInp.kokuhoCity);
-                const level = selected?.adjustmentLevel;
-                return (
-                  <>
-                    {level === "high" && (
-                      <p className="text-xs text-red-500 mt-1">⚠️ {selected?.note}</p>
-                    )}
-                    {level === "medium" && (
-                      <p className="text-xs text-amber-500 mt-1">⚠️ {selected?.note}</p>
-                    )}
-                    {level === "low" && (
-                      <p className="text-xs text-green-600 mt-1">✅ 計算値と通知額はほぼ一致する傾向があります</p>
-                    )}
-                  </>
-                );
-              })()}
-              <p className="text-xs text-gray-400 mt-1">計算値は理論値です。正確な金額は自治体の窓口または公式試算ページでご確認ください。</p>
+              {frl.kokuhoDataWarning && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{frl.kokuhoDataWarning}</p>
+              )}
+              {frl.kokuhoReductionWarning && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{frl.kokuhoReductionWarning}</p>
+              )}
+              <p className="text-xs text-gray-400 mt-1">
+                料率年度：{frl.kokuhoFiscalYear ? `令和${frl.kokuhoFiscalYear - 2018}年度` : "手動入力（年度不明）"}。計算値は理論値です。正確な金額は自治体の窓口または公式試算ページでご確認ください。
+              </p>
             </div>
 
             {/* 手動入力エリア */}
@@ -315,13 +328,12 @@ export default function Income() {
             {frl.shokoboAnnual > 0 && <StatRow label="小規模企業共済（年額）" value={fmtM(frl.shokoboAnnual)} />}
             {frl.idecoAnnual > 0 && <StatRow label="iDeCo（年額）" value={fmtM(frl.idecoAnnual)} />}
             <StatRow label={`国民健康保険（${frlInp.kokuhoCity}）`} value={fmtM(frl.kokuho)} />
-            {frl.kokuhoKaigo > 0 && (
-              <div className="pl-4">
-                <StatRow label="　医療分" value={fmtM(frl.kokuhoIryo)} />
-                <StatRow label="　支援金分" value={fmtM(frl.kokuhoShien)} />
-                <StatRow label="　介護分" value={fmtM(frl.kokuhoKaigo)} />
-              </div>
-            )}
+            <div className="pl-4">
+              <StatRow label="　医療分" value={fmtM(frl.kokuhoIryo)} />
+              <StatRow label="　支援金分" value={fmtM(frl.kokuhoShien)} />
+              <StatRow label="　介護分" value={fmtM(frl.kokuhoKaigo)} />
+              <StatRow label="　子ども・子育て支援金分" value={fmtM(frl.kokuhoChildSupport)} />
+            </div>
             <StatRow label="国民年金（2026年度）" value={fmtM(frl.kokunen)} />
             {frlInp.hasBizTax && <StatRow label="個人事業税" value={fmtM(frl.bizTax)} />}
             <StatRow label="消費税" value={frlInp.isTaxable ? fmtM(frl.consumptionTax) : "免税（計算対象外）"} />

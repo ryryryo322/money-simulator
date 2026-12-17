@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && node scripts/generate-seo-entry-html.mjs",
+    "test": "vitest run",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy"
   },
@@ -26,6 +27,7 @@
     "tailwindcss": "^3.4.4",
     "typescript": "^5.4.5",
     "vite": "^6.0.0",
+    "vitest": "^5.1.2",
     "wrangler": "^4.111.0"
   }
 }

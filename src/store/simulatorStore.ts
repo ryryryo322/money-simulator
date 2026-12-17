@@ -94,7 +94,7 @@ const microCorpInitial: MicroCorpState = {
     revenue: 800, expense: 150, blueReturn: "65",
     shokibo: 0, ideco: 0, age: 40,
     hasSpouse: false, dependents: 0,
-    hasBizTax: false, prefecture: "東京都",
+    hasBizTax: false, prefecture: "東京都", kokuhoMunicipalityCode: "tokyo23",
   },
   corpInp: {
     monthlyReward: 10, maintenance: 15, hasCorpResidentTax: true,

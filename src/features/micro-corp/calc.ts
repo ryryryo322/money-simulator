@@ -9,7 +9,12 @@ import {
   calcIncomeDeductions, calcBizTax, calcCorpTax,
 } from "@/lib/tax";
 import { calcKokunen, calcShakaiHokenKosei } from "@/lib/insurance";
-import { calcKokuhoAccurate, findKokuhoRateByPrefecture } from "@/lib/insurance/kokuho";
+import { calcKokuhoForSingleIncome } from "@/lib/insurance/kokuhoEngine";
+import {
+  getKokuhoDataWarning,
+  resolveMunicipalityByCode,
+  resolveMunicipalityByPrefecture,
+} from "@/lib/insurance/kokuhoRates";
 import { manToYen, yenToMan, roundYen } from "@/lib/formatter";
 import type { SoloInputs, CorpInputs, SoloResult, CorpResult, RewardTrial, DualInputs, DualResult } from "@/types/microCorp";
 
@@ -29,13 +34,17 @@ export function calcSolo(inp: SoloInputs): SoloResult {
   const idecoYen = roundYen(manToYen(inp.ideco) * 12);
   const bizTaxYen = calcBizTax(afterBlueYen, inp.hasBizTax);
 
-  // 国保は都道府県ごとの代表料率で計算（本人1人世帯）
-  const kokuhoYen = calcKokuhoAccurate({
+  const resolvedKokuho = inp.kokuhoMunicipalityCode
+    ? resolveMunicipalityByCode(inp.kokuhoMunicipalityCode)
+    : resolveMunicipalityByPrefecture(inp.prefecture);
+  const kokuhoResult = calcKokuhoForSingleIncome({
     totalIncomeYen: afterBlueYen,
-    members: 1,
+    insuredMemberCount: 1,
     age: inp.age,
-    rate: findKokuhoRateByPrefecture(inp.prefecture),
-  }).totalYen;
+    municipality: resolvedKokuho.municipality,
+    householdInfoComplete: false,
+  });
+  const kokuhoYen = kokuhoResult.totalYen;
   const kokunenYen = calcKokunen();
 
   const deductionsYen = calcIncomeDeductions({
@@ -57,6 +66,15 @@ export function calcSolo(inp: SoloInputs): SoloResult {
     shokobo: toMan(shokoboYen),
     idecoDeduction: toMan(idecoYen),
     kokuho: toMan(kokuhoYen),
+    kokuhoIryo: toMan(kokuhoResult.medical.totalYen),
+    kokuhoShien: toMan(kokuhoResult.support.totalYen),
+    kokuhoKaigo: toMan(kokuhoResult.care?.totalYen ?? 0),
+    kokuhoChildSupport: toMan(kokuhoResult.childSupport?.totalYen ?? 0),
+    kokuhoFiscalYear: kokuhoResult.fiscalYear,
+    kokuhoDataWarning: getKokuhoDataWarning(resolvedKokuho, kokuhoResult.childSupportMissing),
+    kokuhoReductionWarning: kokuhoResult.reduction.isSimplified
+      ? "軽減判定は本人のみでの簡易判定です。ほかの世帯員や特定同一世帯所属者等の所得は未入力のため反映していません。"
+      : "",
     kokunen: toMan(kokunenYen),
     bizTax: toMan(bizTaxYen),
     incomeTax: toMan(incomeTaxYen),
@@ -146,6 +164,7 @@ export function calcDual(inp: DualInputs): DualResult {
     dependents: inp.dependents,
     hasBizTax: inp.hasBizTax,
     prefecture: "東京都",
+    kokuhoMunicipalityCode: "tokyo23",
   });
 
   // 二刀流の個人事業側

@@ -15,6 +15,7 @@
 // ============================================
 
 import type { MunicipalityConfig } from "@/types/municipality";
+import { KOKUHO_RATES } from "@/constants/kokuhoRates";
 
 export const MUNICIPALITIES: MunicipalityConfig[] = [
   // ── 福岡市（今回のテストケース） ─────────────
@@ -27,13 +28,13 @@ export const MUNICIPALITIES: MunicipalityConfig[] = [
     medical: { incomeRate: 0.0558, perCapitaYen: 19807, perHouseholdYen: 18664, maxYen: 670000 },
     support: { incomeRate: 0.0314, perCapitaYen: 10441, perHouseholdYen: 9838, maxYen: 260000 },
     care: { incomeRate: 0.0261, perCapitaYen: 10160, perHouseholdYen: 7751, maxYen: 170000 },
-    childSupport: { incomeRate: 0.0028, perCapitaYen: 1039, perHouseholdYen: 911, perCapitaAge18PlusYen: 0, maxYen: 30000 },
+    childSupport: { incomeRate: 0.0028, perCapitaYen: 967, perHouseholdYen: 911, perCapitaAge18PlusYen: 72, maxYen: 30000 },
     reductionNote: "7割・5割・2割軽減は世帯の所得・加入者数のみで簡易判定しています。正確な判定には世帯全員の所得・給与所得者等の人数・特定同一世帯所属者の有無が必要です。",
     source: "福岡市「国民健康保険料の計算方法」",
     sourceUrl: "https://www.city.fukuoka.lg.jp/hofuku/kokuho/hp/seido/06-02.html",
-    lastVerified: "2026-11-01",
+    lastVerified: "2026-06-15",
     dataCompleteness: "full",
-    notes: "賦課限度額（医療67万・支援26万・介護17万・子ども3万）は、福岡市公式ページの別掲示および複数の自治体データサイトで一致していたため採用。料率・均等割・平等割は福岡市公式ページの表と完全一致を確認済み。",
+    notes: "令和8年度の料率・均等割・平等割・賦課限度額を福岡市公式ページで確認済み。子ども分の均等割1,039円は18歳以上被保険者分72円を含むため、年齢別計算用に967円と72円に分けています。",
   },
 
   // ── 東京都23区（統一保険料。中野区・江戸川区は一部料率が異なります） ──
@@ -208,4 +209,71 @@ export const MUNICIPALITIES: MunicipalityConfig[] = [
 /** コードから自治体設定を取得。見つからない場合はnull（推測で代替しない） */
 export function findMunicipality(code: string): MunicipalityConfig | null {
   return MUNICIPALITIES.find((m) => m.municipalityCode === code) ?? null;
+}
+
+function legacyMunicipality(rate: (typeof KOKUHO_RATES)[number], index: number): MunicipalityConfig {
+  return {
+    municipalityCode: `legacy-2024-${index}`,
+    prefecture: rate.prefecture,
+    cityName: rate.city,
+    fiscalYear: 2024,
+    calculationMethodLabel: "2024年度の代表料率（旧データ）",
+    medical: {
+      incomeRate: rate.iryoIncome,
+      perCapitaYen: rate.iryoKintou,
+      perHouseholdYen: rate.iryoHeitou,
+      maxYen: rate.iryoMax,
+    },
+    support: {
+      incomeRate: rate.shienIncome,
+      perCapitaYen: rate.shienKintou,
+      perHouseholdYen: rate.shienHeitou,
+      maxYen: rate.shienMax,
+    },
+    care: {
+      incomeRate: rate.kaigo,
+      perCapitaYen: rate.kaigoKintou,
+      perHouseholdYen: rate.kaigoHeitou ?? 0,
+      maxYen: rate.kaigoMax,
+    },
+    childSupport: null,
+    reductionNote: "旧データによる概算です。令和8年度の子ども・子育て支援金分は含まれず、現在の自治体料率を保証しません。",
+    source: "kokuhoRates.ts（2024年度として保存された旧データ）",
+    sourceUrl: "",
+    lastVerified: "",
+    dataCompleteness: "partial",
+    notes: rate.note,
+  };
+}
+
+const LEGACY_MUNICIPALITIES_2024 = KOKUHO_RATES.map(legacyMunicipality);
+
+export const KOKUHO_MUNICIPALITIES_BY_YEAR: Record<number, MunicipalityConfig[]> = {
+  2024: LEGACY_MUNICIPALITIES_2024,
+  2026: MUNICIPALITIES,
+};
+
+const MUNICIPALITY_NAME_ALIASES: Record<string, string> = {
+  "東京都（23区）": "tokyo23",
+  "東京都（23区・統一保険料）": "tokyo23",
+  "大阪市": "osaka",
+  "大阪市（大阪府統一保険料）": "osaka",
+};
+
+export function findMunicipalityByName(name: string): MunicipalityConfig | null {
+  const aliasedCode = MUNICIPALITY_NAME_ALIASES[name];
+  if (aliasedCode) return findMunicipality(aliasedCode);
+  return MUNICIPALITIES.find((municipality) => municipality.cityName === name)
+    ?? LEGACY_MUNICIPALITIES_2024.find((municipality) => municipality.cityName === name)
+    ?? null;
+}
+
+export function findLegacyMunicipalityByPrefecture(prefecture: string): MunicipalityConfig | null {
+  const rate = KOKUHO_RATES.find((item) => item.prefecture === prefecture);
+  return rate
+    ? LEGACY_MUNICIPALITIES_2024[KOKUHO_RATES.indexOf(rate)]
+    : {
+      ...LEGACY_MUNICIPALITIES_2024[0],
+      notes: "この都道府県の登録済み代表料率がないため、東京都23区の2024年度旧料率で代用しています。",
+    };
 }

@@ -15,8 +15,8 @@ import AdSlot from "@/components/AdSlot";
 import FreelanceCrossLink from "@/components/FreelanceCrossLink";
 import SimulatorGrid from "@/components/SimulatorGrid";
 import { MUNICIPALITIES, findMunicipality } from "@/constants/municipalities";
-import { calcMunicipalityKokuho } from "@/lib/insurance/municipalityKokuho";
-import type { MunicipalityKokuhoResult } from "@/lib/insurance/municipalityKokuho";
+import { calcKokuhoForSingleIncome } from "@/lib/insurance/kokuhoEngine";
+import type { MunicipalityKokuhoResult, KokuhoBracketResult } from "@/lib/insurance/kokuhoEngine";
 
 // ── 入力型 ────────────────────────────────────
 
@@ -65,7 +65,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 // ── 内訳1行表示 ───────────────────────────────
 
 const BracketRow = ({ result, fmtYen }: {
-  result: MunicipalityKokuhoResult["medical"] | null;
+  result: KokuhoBracketResult | null;
   fmtYen: (n: number) => string;
 }) => {
   if (!result) return null;
@@ -80,6 +80,12 @@ const BracketRow = ({ result, fmtYen }: {
         <span>均等割 {fmtYen(result.perCapitaYen)}</span>
         <span>平等割 {fmtYen(result.perHouseholdYen)}</span>
       </div>
+      {(result.reductionYen > 0 || result.capReductionYen > 0) && (
+        <div className="flex justify-between text-xs text-gray-400 mt-1">
+          {result.reductionYen > 0 && <span>軽減額 {fmtYen(result.reductionYen)}</span>}
+          {result.capReductionYen > 0 && <span>上限超過分 {fmtYen(result.capReductionYen)}</span>}
+        </div>
+      )}
       {result.cappedByMax && (
         <p className="text-xs text-amber-500 mt-1">⚠️ 賦課限度額に達しています（上限適用後の金額です）</p>
       )}
@@ -104,11 +110,12 @@ export default function Kokuho() {
 
   const result = useMemo(() => {
     if (!municipality) return null;
-    return calcMunicipalityKokuho({
+    return calcKokuhoForSingleIncome({
       totalIncomeYen: inp.income * 10000,
-      members: inp.members,
+      insuredMemberCount: inp.members,
       age: inp.age,
       municipality,
+      householdInfoComplete: false,
     });
   }, [inp, municipality]);
 
@@ -143,7 +150,7 @@ export default function Kokuho() {
               </select>
               {inp.members > 1 && (
                 <p className="text-xs text-amber-500 mt-1">
-                  ⚠️ 年齢は1つしか入力できないため、世帯全員が同じ年齢として計算されます（特に介護分・子ども分の判定に影響します）
+                  ⚠️ 加入者ごとの年齢・所得は個別入力できません。加入者全員を入力した年齢として計算し、代表者以外の加入者の所得は0円として扱います。
                 </p>
               )}
             </div>
@@ -189,12 +196,17 @@ export default function Kokuho() {
                 </p>
               </div>
             )}
+            {result.reduction.isSimplified && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">
+                軽減判定は入力された加入者情報だけを使った簡易判定です。未入力の世帯主所得・特定同一世帯所属者・給与所得者等の情報は反映できません。
+              </p>
+            )}
 
             {/* 年間保険料ハイライト */}
             <div className="bg-gradient-to-r from-brand-500 to-orange-400 rounded-2xl p-5 mb-4 text-center">
               <p className="text-white/80 text-xs font-medium mb-1">年間国民健康保険料（概算）</p>
               <p className="text-white text-4xl font-black mb-1">{fmtYen(result.totalYen)}</p>
-              <p className="text-white/70 text-xs">月額：約{fmtYen(Math.round(result.totalYen / 12))}</p>
+              <p className="text-white/70 text-xs">月額：約{fmtYen(result.monthlyYen)}</p>
             </div>
 
             <Card>
@@ -226,6 +238,10 @@ export default function Kokuho() {
               <div className="flex justify-between py-2 mt-2 border-t border-gray-200 dark:border-gray-700">
                 <span className="font-bold text-gray-900 dark:text-white">年間合計</span>
                 <span className="font-black text-brand-500">{fmtYen(result.totalYen)}</span>
+              </div>
+              <div className="flex justify-between py-1 text-xs text-gray-400">
+                <span>各区分の上限適用前合計</span>
+                <span>{fmtYen(result.totalBeforeCapYen)}</span>
               </div>
             </Card>
 

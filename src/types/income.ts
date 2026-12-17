@@ -63,6 +63,10 @@ export interface FreelanceResult {
   kokuhoIryo: number;          // 国保 医療分
   kokuhoShien: number;         // 国保 支援金分
   kokuhoKaigo: number;         // 国保 介護分
+  kokuhoChildSupport: number;  // 国保 子ども・子育て支援金分
+  kokuhoFiscalYear: number | null;
+  kokuhoDataWarning: string;
+  kokuhoReductionWarning: string;
   kokunen: number;             // 国民年金
   bizTax: number;              // 個人事業税
   consumptionTax: number;      // 消費税

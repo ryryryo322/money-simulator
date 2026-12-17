@@ -16,6 +16,7 @@ export interface SoloInputs {
   dependents: number;       // 扶養人数
   hasBizTax: boolean;       // 個人事業税あり
   prefecture: string;       // 都道府県（国保計算用・現在は概算）
+  kokuhoMunicipalityCode?: string; // 令和8年度の登録自治体を選択した場合
 }
 
 /** 法人設立後の入力 */
@@ -32,6 +33,13 @@ export interface SoloResult {
   shokobo: number;          // 小規模企業共済控除
   idecoDeduction: number;   // iDeCo控除
   kokuho: number;           // 国民健康保険
+  kokuhoIryo: number;
+  kokuhoShien: number;
+  kokuhoKaigo: number;
+  kokuhoChildSupport: number;
+  kokuhoFiscalYear: number | null;
+  kokuhoDataWarning: string;
+  kokuhoReductionWarning: string;
   kokunen: number;          // 国民年金
   bizTax: number;           // 個人事業税
   incomeTax: number;        // 所得税

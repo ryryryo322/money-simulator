@@ -10,7 +10,11 @@ import {
   BASIC_DEDUCTION_YEN,
 } from "@/lib/tax";
 import { calcKokunen, calcEmployeeSocialInsurance } from "@/lib/insurance";
-import { calcKokuhoAccurate, resolveKokuhoRate } from "@/lib/insurance/kokuho";
+import { calcKokuhoForSingleIncome } from "@/lib/insurance/kokuhoEngine";
+import {
+  getKokuhoDataWarning,
+  resolveMunicipalityByCityName,
+} from "@/lib/insurance/kokuhoRates";
 import { roundYen, manToYen, yenToMan } from "@/lib/formatter";
 import { BLUE_RETURN_OPTIONS } from "@/constants/tax2026";
 import type { EmployeeInputs, FreelanceInputs, EmployeeResult, FreelanceResult, CalcStep } from "@/types/income";
@@ -50,7 +54,7 @@ function computeEmployee(inp: EmployeeInputs): EmployeeResult {
 
 // ── 個人事業主の計算 ─────────────────────────
 
-function computeFreelance(inp: FreelanceInputs): FreelanceResult {
+export function computeFreelance(inp: FreelanceInputs): FreelanceResult {
   const revenueYen = manToYen(inp.revenue);
   const expenseYen = manToYen(inp.expense);
   const businessIncomeYen = Math.max(0, revenueYen - expenseYen);
@@ -63,14 +67,13 @@ function computeFreelance(inp: FreelanceInputs): FreelanceResult {
   const idecoYen = roundYen(manToYen(inp.ideco) * 12);
   const bizTaxYen = calcBizTax(afterBlueYen, inp.hasBizTax);
 
-  // 自治体別国保計算（料率の解決は lib/insurance/kokuho.ts に一本化）
-  const kokuhoRate = resolveKokuhoRate(inp.kokuhoCity, inp);
-
-  const kokuhoResult = calcKokuhoAccurate({
+  const resolvedKokuho = resolveMunicipalityByCityName(inp.kokuhoCity, inp);
+  const kokuhoResult = calcKokuhoForSingleIncome({
     totalIncomeYen: afterBlueYen,  // 青色控除後の事業所得を使用
-    members: inp.members,
+    insuredMemberCount: inp.members,
     age: inp.age,
-    rate: kokuhoRate,
+    municipality: resolvedKokuho.municipality,
+    householdInfoComplete: false,
   });
   const kokuhoYen = kokuhoResult.totalYen;
   const kokunenYen = calcKokunen();
@@ -104,9 +107,15 @@ function computeFreelance(inp: FreelanceInputs): FreelanceResult {
     shokoboAnnual: m(shokoboYen),
     idecoAnnual: m(idecoYen),
     kokuho: m(kokuhoYen),
-    kokuhoIryo: m(kokuhoResult.iryoYen),
-    kokuhoShien: m(kokuhoResult.shienYen),
-    kokuhoKaigo: m(kokuhoResult.kaigoYen),
+    kokuhoIryo: m(kokuhoResult.medical.totalYen),
+    kokuhoShien: m(kokuhoResult.support.totalYen),
+    kokuhoKaigo: m(kokuhoResult.care?.totalYen ?? 0),
+    kokuhoChildSupport: m(kokuhoResult.childSupport?.totalYen ?? 0),
+    kokuhoFiscalYear: kokuhoResult.fiscalYear,
+    kokuhoDataWarning: getKokuhoDataWarning(resolvedKokuho, kokuhoResult.childSupportMissing),
+    kokuhoReductionWarning: kokuhoResult.reduction.isSimplified
+      ? "軽減判定は入力された国保加入者だけでの簡易判定です。未加入の世帯主や特定同一世帯所属者等の所得は未入力のため反映していません。"
+      : "",
     kokunen: m(kokunenYen),
     bizTax: m(bizTaxYen),
     consumptionTax: m(consumptionTaxYen),

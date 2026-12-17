@@ -40,7 +40,7 @@ export interface MunicipalityConfig {
   prefecture: string;
   cityName: string;
   /** 対象年度（西暦）。例: 2026（令和8年度） */
-  fiscalYear: number;
+  fiscalYear: number | null;
   /** この自治体の算定方式の説明（表示用。例:「3方式（所得割＋均等割＋平等割）」） */
   calculationMethodLabel: string;
 

@@ -18,6 +18,7 @@ import SimulatorGrid from "@/components/SimulatorGrid";
 import { calcSolo, calcCorp, calcRewardTrials, getBestReward, calcDual } from "@/features/micro-corp/calc";
 import { useSimulatorStore } from "@/store/simulatorStore";
 import { CORP_MAINTENANCE_DEFAULT, YAKUIN_TRIAL_LIST } from "@/constants/tax2026";
+import { MUNICIPALITIES } from "@/constants/municipalities";
 import type { SoloInputs, CorpInputs, DualInputs } from "@/types/microCorp";
 import type { BlueReturnType } from "@/constants/tax2026";
 
@@ -65,6 +66,14 @@ const FAQ_LIST = [
     a: "法人には青色申告特別控除はありませんが、法人でも青色申告（法人税の青色申告）は行います。個人事業主の青色申告特別控除（最大65万円）は個人事業側で引き続き利用できます。",
   },
 ] as const;
+
+const PREFECTURES = [
+  "北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県",
+  "埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県",
+  "岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県",
+  "鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県",
+  "佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県",
+];
 
 // ── トグルボタン ─────────────────────────────
 
@@ -118,6 +127,7 @@ export default function MicroCorp() {
   const { microCorp: { soloInp, corpInp }, setSoloInp, setCorpInp } = useSimulatorStore();
   const setSolo = setSoloInp;
   const setCorp = setCorpInp;
+  const municipalityOptions = MUNICIPALITIES.filter(item => item.prefecture === soloInp.prefecture);
 
   // 二刀流パターンの入力
   const [dualInp, setDualInp] = useState<DualInputs>({
@@ -229,14 +239,44 @@ export default function MicroCorp() {
               <label className="text-sm font-medium text-gray-600 dark:text-gray-400 block mb-2">都道府県</label>
               <select
                 value={soloInp.prefecture}
-                onChange={e => setSolo("prefecture", e.target.value)}
+                onChange={e => {
+                  const prefecture = e.target.value;
+                  const nextMunicipality = MUNICIPALITIES.find(item => item.prefecture === prefecture);
+                  setSolo("prefecture", prefecture);
+                  setSolo("kokuhoMunicipalityCode", nextMunicipality?.municipalityCode ?? "");
+                }}
                 className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
-                {["北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"].map(p => (
+                {PREFECTURES.map(p => (
                   <option key={p} value={p}>{p}</option>
                 ))}
               </select>
-              <p className="text-xs text-gray-400 mt-1">国保料は概算。自治体により異なります。</p>
+              <p className="text-xs text-gray-400 mt-1">自治体別の料率が未登録の場合は、旧年度の都道府県代表値による概算です。</p>
+            </div>
+
+            <div className="mb-5">
+              <label className="text-sm font-medium text-gray-600 dark:text-gray-400 block mb-2">国保の計算自治体</label>
+              <select
+                value={soloInp.kokuhoMunicipalityCode ?? ""}
+                onChange={e => setSolo("kokuhoMunicipalityCode", e.target.value)}
+                className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-4 py-2.5 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+              >
+                <option value="">都道府県の代表値（概算）</option>
+                {municipalityOptions.map(municipality => (
+                  <option key={municipality.municipalityCode} value={municipality.municipalityCode}>
+                    {municipality.cityName}（令和8年度）
+                  </option>
+                ))}
+              </select>
+              {solo.kokuhoDataWarning && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{solo.kokuhoDataWarning}</p>
+              )}
+              {solo.kokuhoReductionWarning && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">{solo.kokuhoReductionWarning}</p>
+              )}
+              <p className="text-xs text-gray-400 mt-1">
+                料率年度：{solo.kokuhoFiscalYear ? `令和${solo.kokuhoFiscalYear - 2018}年度` : "年度不明"}。市区町村の選択肢がある場合は、選択した自治体の料率で計算します。
+              </p>
             </div>
 
             <SliderInput label="年間売上" value={soloInp.revenue} min={100} max={5000} step={10} unit="万円" onChange={v => setSolo("revenue", v)} />
@@ -410,6 +450,12 @@ export default function MicroCorp() {
               <StatRow label="所得税" value={fmtM(solo.incomeTax)} />
               <StatRow label="住民税" value={fmtM(solo.residentTax)} />
               <StatRow label="国民健康保険" value={fmtM(solo.kokuho)} />
+              <div className="pl-4">
+                <StatRow label="　医療分" value={fmtM(solo.kokuhoIryo)} />
+                <StatRow label="　支援金分" value={fmtM(solo.kokuhoShien)} />
+                <StatRow label="　介護分" value={fmtM(solo.kokuhoKaigo)} />
+                <StatRow label="　子ども・子育て支援金分" value={fmtM(solo.kokuhoChildSupport)} />
+              </div>
               <StatRow label="国民年金" value={fmtM(solo.kokunen)} />
               {soloInp.hasBizTax && <StatRow label="個人事業税" value={fmtM(solo.bizTax)} />}
               <StatRow label="負担合計" value={fmtM(solo.totalBurden)} />

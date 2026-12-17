@@ -24,7 +24,7 @@ export interface KokuhoRate {
   kaigoMax: number;      // 介護分 賦課限度額（円）
 }
 
-/** 主要都市の国保料率（2024-2026年度） */
+/** 主要都市の旧国保料率（2024年度） */
 export const KOKUHO_RATES: KokuhoRate[] = [
   {
     city: "東京都（23区）", prefecture: "東京都",
