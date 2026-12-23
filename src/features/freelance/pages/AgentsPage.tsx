@@ -2,7 +2,9 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { AGENTS } from "../data/agents";
-import { COMPARE_ROWS, TONE_CLASS } from "../lib/format";
+import { COMPARE_ROWS, TONE_CLASS, isThirdPartyOnly } from "../lib/format";
+import { AGENT_PROFILES } from "../data/agentProfiles";
+import { ARTICLES } from "../data/articles";
 import { breadcrumbJsonLd, useDocumentHead } from "../lib/useDocumentHead";
 import seoMetadata from "../seoMetadata.json";
 import { DATA_CHECKED_AT, SERVICE_NAME, SITE_ORIGIN } from "../config";
@@ -46,7 +48,77 @@ export default function AgentsPage() {
         </ul>
       </div>
 
+      {/* 上部CTA */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Link
+          to="/freelance/diagnosis/"
+          className="inline-flex items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-6 py-3 transition-colors"
+        >
+          自分の条件で診断する
+        </Link>
+        <a
+          href="#compare"
+          className="inline-flex items-center justify-center rounded-xl border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 text-sm font-semibold px-6 py-3"
+        >
+          比較表へ移動する
+        </a>
+      </div>
+
       <AdNotice />
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold">各社の特徴と向いている人</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          {DATA_CHECKED_AT}時点の確認内容の要約です。「向いている人」は確認できた特徴にもとづく目安で、順位ではありません。並びは五十音順です。
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {AGENTS.map((a) => {
+            const profile = AGENT_PROFILES[a.id];
+            if (!profile) return null;
+            return (
+              <div key={a.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 text-sm leading-relaxed">
+                <h3 className="text-base font-bold">{a.name}</h3>
+                <p className="font-semibold">向いている人：{profile.fit}</p>
+                <p>{profile.tech}</p>
+                <p>{profile.remote}</p>
+                <AgentLink agent={a} placement="summary" />
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold">支払いサイトと福利厚生の違い</h2>
+        <dl className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+          {AGENTS.map((a) => (
+            <div key={a.id} className="p-4 sm:grid sm:grid-cols-[12rem_1fr_1fr] sm:gap-4 space-y-1 sm:space-y-0">
+              <dt className="font-bold">{a.name}</dt>
+              {([
+                ["支払いサイト", a.paymentSite],
+                ["福利厚生", a.benefits],
+              ] as const).map(([label, fact]) => (
+                <dd key={label}>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{label}：</span>
+                  {fact.value ?? "未確認"}
+                  {fact.value && isThirdPartyOnly(fact.sources) && (
+                    <span className="text-xs text-slate-500 dark:text-slate-400">（公式未確認）</span>
+                  )}
+                </dd>
+              ))}
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section id="compare" className="scroll-mt-20 space-y-2">
+        <h2 className="text-lg font-bold">比較表の読み方と選び方</h2>
+        <ol className="list-decimal pl-5 space-y-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+          <li>最初に、言語と「フルリモート」の行で候補を絞ります。</li>
+          <li>次に、勤務地、週の稼働日数、経験の条件例を見ます。</li>
+          <li>最後に、支払いサイトと福利厚生の利用条件を公式サイトで確認します。「未確認」は面談で質問する項目です。</li>
+        </ol>
+      </section>
 
       {/* ── PC：比較表（横スクロール対応） ── */}
       <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -162,13 +234,19 @@ export default function AgentsPage() {
         >
           条件別診断をはじめる
         </Link>
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          エージェントを比べるときの見方は、技術別・テーマ別の
-          <Link to="/freelance/guide/" className="underline">
-            ガイド
-          </Link>
-          でも解説しています。
-        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold">関連する記事</h2>
+        <ul className="list-disc pl-5 space-y-2 text-sm">
+          {ARTICLES.map((article) => (
+            <li key={article.path}>
+              <Link to={article.path} className="text-blue-700 dark:text-blue-300 underline underline-offset-2">
+                {article.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );

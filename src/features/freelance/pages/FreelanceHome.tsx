@@ -4,7 +4,7 @@ import { useDocumentHead } from "../lib/useDocumentHead";
 import seoMetadata from "../seoMetadata.json";
 import { SERVICE_NAME } from "../config";
 import { AGENTS } from "../data/agents";
-import { GUIDE_PATH } from "../data/articles";
+import { ARTICLES, GUIDE_PATH } from "../data/articles";
 
 const CTA_PRIMARY =
   "inline-flex items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 transition-colors";
@@ -107,6 +107,15 @@ export default function FreelanceHome() {
       {/* ガイド（特定の言語を前面に出さず、一覧への入口だけを置く） */}
       <section>
         <h2 className="text-lg font-bold mb-4">ガイド</h2>
+        <ul className="mb-4 list-disc pl-5 space-y-2 text-sm">
+          {ARTICLES.map((article) => (
+            <li key={article.path}>
+              <Link to={article.path} className="text-blue-700 dark:text-blue-300 underline underline-offset-2">
+                {article.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
         <Link
           to={GUIDE_PATH}
           className="block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"

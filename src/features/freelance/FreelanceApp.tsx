@@ -14,6 +14,8 @@ import JavaGuidePage from "./pages/JavaGuidePage";
 import RemoteGuidePage from "./pages/RemoteGuidePage";
 import RegionalGuidePage from "./pages/RegionalGuidePage";
 import ExperienceGuidePage from "./pages/ExperienceGuidePage";
+import SelectionGuidePage from "./pages/SelectionGuidePage";
+import TrustGuidePage from "./pages/TrustGuidePage";
 import NotFound from "./pages/NotFound";
 
 export default function FreelanceApp() {
@@ -25,6 +27,8 @@ export default function FreelanceApp() {
         <Route path="diagnosis" element={<DiagnosisPage />} />
         <Route path="guide">
           <Route index element={<GuideIndexPage />} />
+          <Route path="selection" element={<SelectionGuidePage />} />
+          <Route path="trust" element={<TrustGuidePage />} />
           <Route path="java" element={<JavaGuidePage />} />
           <Route path="remote" element={<RemoteGuidePage />} />
           <Route path="regional" element={<RegionalGuidePage />} />

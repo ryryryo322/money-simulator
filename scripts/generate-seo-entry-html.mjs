@@ -85,6 +85,26 @@ function renderPageHtml(page, canonical) {
   return setDefaultHeadAttributes(html, defaultTitle, defaultDescription);
 }
 
+// OGPはフリーランスナビのページだけに出力する（画像は未用意）
+function addOpenGraph(html, page, canonical) {
+  const type = /\/freelance\/guide\/.+/.test(canonical) ? "article" : "website";
+  const tags = [
+    ["og:type", type],
+    ["og:site_name", "フリーランスナビ"],
+    ["og:title", page.title],
+    ["og:description", page.description],
+    ["og:url", canonical],
+  ]
+    .map(([property, content]) => `<meta property="${property}" content="${escapeAttribute(content)}" />`)
+    .join("\n    ");
+  // ベースHTMLに同じOGPがある場合は取り除いてから追加する（重複防止）
+  const base = html.replace(
+    /[ \t]*<meta\b[^>]*\bproperty=["']og:(?:type|site_name|title|description|url)["'][^>]*>\r?\n?/gi,
+    ""
+  );
+  return base.replace(/<\/head>/i, `  ${tags}\n  </head>`);
+}
+
 const origin = "https://r-tool-lab.jp";
 const routes = [
   ...Object.entries(simulatorMetadata).map(([route, page]) => [route, page]),
@@ -92,6 +112,8 @@ const routes = [
   ["/freelance/agents/", freelanceMetadata.agents],
   ["/freelance/diagnosis/", freelanceMetadata.diagnosis],
   ["/freelance/guide/", freelanceMetadata.guide],
+  ["/freelance/guide/selection/", freelanceMetadata.selectionGuide],
+  ["/freelance/guide/trust/", freelanceMetadata.trustGuide],
   ["/freelance/guide/java/", freelanceMetadata.javaGuide],
   ["/freelance/guide/remote/", freelanceMetadata.remoteGuide],
   ["/freelance/guide/regional/", freelanceMetadata.regionalGuide],
@@ -105,6 +127,7 @@ for (const [route, page] of routes) {
   if (route !== "/") {
     await mkdir(dirname(output), { recursive: true });
   }
-  await writeFile(output, renderPageHtml(page, canonical));
+  const html = renderPageHtml(page, canonical);
+  await writeFile(output, route.startsWith("/freelance/") ? addOpenGraph(html, page, canonical) : html);
   console.log(`Generated SEO entry HTML: ${route}`);
 }

@@ -4,7 +4,8 @@
 // ============================================
 
 import { Link, NavLink } from "react-router-dom";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { track } from "../lib/track";
 import { useScrollTop } from "@/hooks/useScrollTop";
 import { SERVICE_NAME } from "../config";
 
@@ -15,11 +16,26 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
       : "text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-300"
   }`;
 
+// ナビ内リンクの計測はここ1か所だけで行う（各リンクに追加すると二重計測になる）
+function trackInternalLink(event: MouseEvent<HTMLDivElement>) {
+  const link = (event.target as Element).closest("a");
+  const to = link?.getAttribute("href");
+  if (!link || !to?.startsWith("/freelance/")) return;
+  const placement = link.closest('nav[aria-label="パンくず"]')
+    ? "breadcrumb"
+    : link.closest("header.sticky")
+      ? "header"
+      : link.closest("footer")
+        ? "footer"
+        : "body";
+  track("internal_link_click", { from_path: window.location.pathname, to_path: to, placement });
+}
+
 export default function FreelanceLayout({ children }: { children: ReactNode }) {
   useScrollTop();
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased">
+    <div onClickCapture={trackInternalLink} className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased">
       <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-3">
           <Link to="/freelance/" className="flex items-baseline gap-2 min-w-0">

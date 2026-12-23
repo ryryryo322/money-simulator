@@ -94,6 +94,11 @@ export default function GuideArticleLayout({ article, seo, toc, children }: Prop
             </li>
           ))}
           <li>
+            <Link to="/freelance/diagnosis/" className="text-blue-700 dark:text-blue-300 underline underline-offset-2">
+              条件別診断を試す
+            </Link>
+          </li>
+          <li>
             <Link to="/freelance/agents/" className="text-blue-700 dark:text-blue-300 underline underline-offset-2">
               エージェント比較表を見る
             </Link>

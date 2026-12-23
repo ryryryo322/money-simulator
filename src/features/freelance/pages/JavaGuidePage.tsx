@@ -8,7 +8,7 @@
 import { Children, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AGENTS } from "../data/agents";
-import { GUIDE_PATH, JAVA_ARTICLE } from "../data/articles";
+import { GUIDE_PATH, JAVA_ARTICLE, ARTICLES } from "../data/articles";
 import { DATA_CHECKED_AT, SERVICE_NAME, SITE_ORIGIN } from "../config";
 import { breadcrumbJsonLd, useDocumentHead } from "../lib/useDocumentHead";
 import seoMetadata from "../seoMetadata.json";
@@ -457,6 +457,19 @@ export default function JavaGuidePage() {
           最終的な条件は、各社の公式サイトや面談で必ずご確認ください。
         </P>
       </Section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold">あわせて読みたい</h2>
+        <ul className="list-disc pl-5 space-y-2 text-sm">
+          {ARTICLES.filter((item) => item.path !== "/freelance/guide/java/").map((item) => (
+            <li key={item.path}>
+              <Link to={item.path} className="text-blue-700 dark:text-blue-300 underline underline-offset-2">
+                {item.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <aside className="rounded-2xl bg-blue-50 dark:bg-slate-900 border border-blue-100 dark:border-slate-800 p-5 text-center space-y-3">
         <p className="text-sm font-bold">Javaの案件を探すエージェントを絞り込む</p>

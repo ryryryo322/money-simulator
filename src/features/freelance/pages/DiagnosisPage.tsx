@@ -306,6 +306,14 @@ export default function DiagnosisPage() {
           </p>
         </section>
       )}
+
+      <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        判断の軸を整理したいときは、
+        <Link to="/freelance/guide/selection/" className="underline">エージェントの選び方</Link>
+        と
+        <Link to="/freelance/guide/trust/" className="underline">信頼できるエージェントの見分け方</Link>
+        もご覧ください。
+      </p>
     </div>
   );
 }
